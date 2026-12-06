@@ -33,7 +33,7 @@
 7. Публикация: положи mp4 в корень репозитория batyrsalgimbaev-afk/videos, commit, push в main.
    Ссылка: https://raw.githubusercontent.com/batyrsalgimbaev-afk/videos/main/<файл>.mp4
    Metricool `createScheduledPost`, blogId 7641984, providers tiktok, PUBLIC_TO_EVERYONE, isAigc true,
-   timezone Asia/Almaty.
+   timezone Asia/Almaty. ВАЖНО: в tiktokData обязательно поле "title" (иначе ошибка "TikTok title is required").
 
 ## Сборка data.js
 ```
