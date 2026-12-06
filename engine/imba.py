@@ -3,15 +3,7 @@ import numpy as np
 from whisp import whisper
 from PIL import Image,ImageDraw,ImageFont
 SR=48000;W,H,F=1080,1920,30
-SEG=[('Ты засыпаешь в последнем автобусе.','n'),('Просыпаешься в два часа ночи. За окном... ни одного фонаря.','n'),
-('Телефон вибрирует. Неизвестный номер.','n'),('Если ты это читаешь... не смотри на водителя.','w'),
-('Правило первое. В салоне двадцать мест. Пассажиров должно быть... девятнадцать.','n'),('Ты считаешь. Один... пять... двенадцать... двадцать.','n'),
-('Без тебя.','w'),('Правило второе. Лишний... всегда улыбается.','n'),('Ты медленно поднимаешь глаза. Все спят.','n'),
-('Все... кроме женщины в красном шарфе. Она смотрит прямо на тебя. И улыбается.','w'),('Автобус резко останавливается. Двери открываются.','n'),
-('Правило третье. Не выходи, пока не выйдет она.','n'),('Но она не выходит. Она встаёт... и идёт к тебе.','n'),
-('Садится рядом. И шепчет на ухо: это я тебе написала. Лишний здесь... не я.','w'),('Телефон вибрирует снова. Фотография. На ней твоё место.','n'),
-('И ты на ней... улыбаешься.','w')]
-GAP=[.7,.7,.5,.9,.7,.8,.7,.7,1.1,.8,.7,.7,.8,.8,1.0,.4]
+from story import SEG,GAP,PAN,DUCK,sfx
 def rd(f):
     w=wave.open(f);sr=w.getframerate();x=np.frombuffer(w.readframes(w.getnframes()),'<i2').astype(np.float32)/32768
     x=x[::w.getnchannels()]; t=np.arange(0,len(x)*SR//sr)/SR
@@ -42,7 +34,7 @@ def put(at,x,pan=0.,g=1.):
     j=int(at*SR); n=min(len(x),N-j); L[j:j+n]+=x[:n]*g*min(1,1-pan); Rt[j:j+n]+=x[:n]*g*min(1,1+pan)
 dry=np.zeros(N)
 for i,x in enumerate(voc):
-    k=SEG[i][1]; pan=-.55 if i==13 else (.25 if k=='w' else 0)
+    k=SEG[i][1]; pan=PAN.get(i,.25 if k=='w' else 0)
     put(starts[i],x,pan); j=int(starts[i]*SR)
     if k=='w': put(starts[i]+.015,x,-pan,.25)
     dry[j:j+len(x)]+=x*(.18 if k=='n' else .3)
@@ -53,7 +45,7 @@ dr=sum(np.sin(2*np.pi*f*tt+p) for f,p in[(43.65,0),(44.1,1),(65.4,2),(92.5,.5)])
 swell=.5+.5*np.clip(tt/DUR,0,1)
 noise=np.convolve(rng.standard_normal(N),np.ones(200)/200,'same')*3
 drone=(dr*.05+noise*.02*(1+.6*np.sin(tt*.7)))*swell
-for s in starts[6],starts[9],starts[13],starts[15]:
+for s in [starts[j] for j in DUCK]:
     drone*=1-.6*np.exp(-((tt-s+.25)/.25)**2)  # ducking silence before scare
 L+=drone; Rt+=drone*.97
 def boom(at,g=.5):
@@ -72,10 +64,14 @@ def buzz(at,dur=1.2):
     n=np.arange(int(dur*SR))/SR; x=np.sign(np.sin(2*np.pi*170*n))*((n%.45)<.3)*.06; put(at,x)
 def hiss(at):
     n=np.arange(int(1.3*SR))/SR; x=rng.standard_normal(len(n))*np.exp(-n*2.5)*.09*np.minimum(1,n*30); put(at,np.convolve(x,np.ones(6)/6,'same'))
-boom(.05,.55); boom(starts[4]-.1,.35); boom(starts[7]-.1,.35); boom(starts[11]-.1,.35)
-sting(starts[6]); boom(starts[6],.6); sting(starts[9]+.05); boom(starts[9]+1.0,.45); sting(starts[15],.22); boom(starts[15]+1.4,.7)
-buzz(starts[2]); buzz(starts[14]); hiss(starts[10]+1.6)
-for i in(3,6,9,13,15): heart(starts[i],starts[i]+len(voc[i])/SR+GAP[i])
+def ding(at,g=.12,detune=1.):
+    n=np.arange(int(2.2*SR))/SR; x=(np.sin(2*np.pi*1318*detune*n)*np.exp(-n*2.5)+.7*np.sin(2*np.pi*1046*detune*n)*np.exp(-n*2)*(n>.35))*g; put(at,x,.1)
+def rumble(a,b,g=.06):
+    j0,j1=int(a*SR),int(b*SR); n=j1-j0; x=np.convolve(rng.standard_normal(n),np.ones(400)/400,'same')*8*g*np.minimum(1,np.minimum(np.arange(n),n-np.arange(n))/SR/.3)
+    L[j0:j1]+=x; Rt[j0:j1]+=x
+def tick(at,g=.15):
+    n=np.arange(int(.05*SR))/SR; put(at,rng.standard_normal(len(n))*np.exp(-n*120)*g)
+sfx(dict(starts=starts,voc=voc,GAP=GAP,SR=SR,boom=boom,sting=sting,heart=heart,buzz=buzz,hiss=hiss,ding=ding,rumble=rumble,tick=tick,DUR=DUR))
 m=np.stack([L,Rt],1); m/=np.abs(m).max()/.95
 m=np.tanh(m*1.4)/np.tanh(1.4)
 with wave.open('imba.wav','wb') as w: w.setnchannels(2);w.setsampwidth(2);w.setframerate(SR);w.writeframes((m*32767).astype('<i2').tobytes())
