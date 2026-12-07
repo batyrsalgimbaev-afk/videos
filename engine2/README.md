@@ -37,6 +37,10 @@ Speko `audio_synthesize`: provider **cartesia**, voice **1e4176b1-3db9-44d6-a601
 7. Рендер (1080x1920, ~0.75 с/кадр): два процесса в фоне `nohup python3 rr.py render 0 N/2 q1.mp4 &` и `… N/2 N q2.mp4 &`
    (N = DUR*30 из words.js), каждый ~12 мин — жди через sleep ≤ 110 с за вызов. Затем
    `ffmpeg -f concat -i l.txt -i mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart <имя>.mp4`.
+7б. **Вставка RubUP (обязательно с 2026-12-07, просьба владельца):** в середине ролика видео замирает на кадре, поверх играет
+   `inserts/rubup.mp4` (5.1 с, со своим звуком, история на это время молчит), потом история продолжается:
+   `python3 /home/claude/videos/engine2/insert_ad.py <имя>.mp4 <имя>_ad.mp4 --words web/words.js` (точку выбирает сам — пауза после
+   предложения ближе к середине; можно задать `--at сек`). Публикуется файл со вставкой (переименуй в <имя>.mp4).
 8. Нужен Chrome с WebGL: rr.py запускает /usr/bin/google-chrome с --use-angle=swiftshader (уже прописано).
 
 ## Доп. локации и ассеты (добавлено с «Метеостанцией»)
@@ -53,6 +57,7 @@ Speko `audio_synthesize`: provider **cartesia**, voice **1e4176b1-3db9-44d6-a601
 mp4 в корень репозитория batyrsalgimbaev-afk/videos, commit + push в main.
 Metricool `createScheduledPost`: blogId 7641984, providers tiktok, tiktokData {privacyOption: PUBLIC_TO_EVERYONE, isAigc: true,
 **title обязателен**}, timezone Asia/Almaty, media = https://raw.githubusercontent.com/batyrsalgimbaev-afk/videos/main/<файл>.mp4.
+Подпись: цепляющая фраза + вопрос зрителю + хэштеги, среди них **всегда #rubup** (например #страшныеистории #анимация #загадка #rubup).
 Слоты: 15:00 и 20:00. Перед публикацией `getScheduledPosts` на нужный день — не ставь второй пост в занятый слот.
 
 ## Уже вышло (v2)
