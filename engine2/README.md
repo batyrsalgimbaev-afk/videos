@@ -39,6 +39,16 @@ Speko `audio_synthesize`: provider **cartesia**, voice **1e4176b1-3db9-44d6-a601
    `ffmpeg -f concat -i l.txt -i mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart <имя>.mp4`.
 8. Нужен Chrome с WebGL: rr.py запускает /usr/bin/google-chrome с --use-angle=swiftshader (уже прописано).
 
+## Доп. локации и ассеты (добавлено с «Метеостанцией»)
+- `web/mt.js` — горы Алатау (группа 'mt', x=300): рельеф mtH(x,z), снежные пики, ёлки tree(), метеостанция (домик с вывеской,
+  записка на двери NOTE, мачта с анемометром W.anem, будка Стивенсона, осадкомер, снегомерная рейка, дрова, бочки, тропа с колышками),
+  следы W.prints, вертолёт heliG()/heliAt(); в интерьере (x=100): вешалка + куртки coatG (W.coat1..3), рация с экраном (drawRadio),
+  шахматы W.chess, внутренняя дверь W.idoor (открывается RY) с метелью снаружи W.outs; snowfall(t,a,wind,big) — 2D-снег/метель.
+  Подключение: в index.html `<script src="mt.js">` после world.js и `buildMt()` после buildWorld(). mt.js переопределяет drawView/drawLog и
+  ставит NO_RING (убирает спасательный круг из интерьера маяка).
+- chars.js: шапки `ushanka`, `helmet`; персонажи oleg, samat, fake (тень в ушанке), rescuer, rescuer2, found.
+- `web/shots_meteo.js` — сценарий «Метеостанции» (пресеты snow/blizz/dusk, tag() — подпись над точкой мира) как пример.
+
 ## Публикация
 mp4 в корень репозитория batyrsalgimbaev-afk/videos, commit + push в main.
 Metricool `createScheduledPost`: blogId 7641984, providers tiktok, tiktokData {privacyOption: PUBLIC_TO_EVERYONE, isAigc: true,
@@ -47,3 +57,4 @@ Metricool `createScheduledPost`: blogId 7641984, providers tiktok, tiktokData {p
 
 ## Уже вышло (v2)
 - mayak_01.mp4 — «Маяк» (1901, три смотрителя, правило «всегда двое», журнал «теперь нас снова двое») — 2026-12-07 15:00
+- meteo_01.mp4 — «Метеостанция» (1974, Алатау, Олег и Самат, правило «считайте куртки — их должно быть две», третья мокрая куртка, стук голосом Самата, спасатели нашли одного без имени, «Не открывай. Это не я») — 2026-12-07 20:00
