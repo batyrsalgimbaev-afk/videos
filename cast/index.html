@@ -2353,31 +2353,40 @@ small{color:#778}
 
 <!-- Отправитель -->
 <div id="sender" class="wrap hide">
-  <h1>Подключиться к экрану</h1>
-  <p class="sub">Введите код, который показан на ТВ / доске</p>
-  <input id="name" maxlength="24" placeholder="Ваше имя" value="Golden Kid" style="font-size:18px;letter-spacing:0;margin-bottom:10px">
-  <input id="code" inputmode="numeric" maxlength="6" placeholder="000000">
+  <h1>Куда подключиться</h1>
+  <input id="name" maxlength="24" placeholder="Ваше имя" value="Golden Kid" style="font-size:18px;letter-spacing:0;margin-bottom:14px">
+
+  <div style="font-weight:600;margin:4px 0 8px;color:#9ad">Экраны:</div>
+  <div id="screens"></div>
+  <button class="btn alt" onclick="addScreen()">➕ Добавить экран по имени</button>
+
   <div class="status" id="sStatus"></div>
-  <button class="btn" id="bScreen" onclick="castScreen()">🖥 Показать экран</button>
-  <div class="row">
-    <button class="btn alt" onclick="castCamera('environment')">📷 Камера</button>
-    <button class="btn alt" onclick="castCamera('user')">🤳 Фронталка</button>
+
+  <div id="whatToShow" class="hide">
+    <div style="font-weight:600;margin:14px 0 8px;color:#9ad">Что показать на «<span id="targetLabel"></span>»:</div>
+    <button class="btn" id="bScreen" onclick="castScreen()">🖥 Показать экран</button>
+    <div class="row">
+      <button class="btn alt" onclick="castCamera('environment')">📷 Камера</button>
+      <button class="btn alt" onclick="castCamera('user')">🤳 Фронталка</button>
+    </div>
+    <button class="btn alt" onclick="document.getElementById('file').click()">🎞 Видео / фото из файла</button>
+    <input type="file" id="file" class="hide" accept="video/*,image/*" onchange="castFile(this.files[0])">
   </div>
-  <button class="btn alt" onclick="document.getElementById('file').click()">🎞 Видео / фото из файла</button>
-  <input type="file" id="file" class="hide" accept="video/*,image/*" onchange="castFile(this.files[0])">
+
   <button class="btn alt hide" id="bStop" onclick="stopCast()">⏹ Остановить</button>
   <video id="preview" class="hide" muted playsinline autoplay></video>
   <canvas id="imgCanvas" class="hide"></canvas>
-  <p><small>На iPhone/iPad трансляция всего экрана браузером не поддерживается — используйте камеру или файл.</small></p>
+  <p><small>Имя экрана пишется точно как на ТВ / доске. На iPhone/iPad показ всего экрана недоступен — используйте камеру или файл.</small></p>
 </div>
 
 <!-- Приёмник -->
 <div id="rx" class="hide">
   <div id="rxInfo">
-    <div style="font-size:24px;color:#9aa">Код подключения</div>
-    <div id="rxCode">······</div>
+    <div style="font-size:24px;color:#9aa">Этот экран виден как</div>
+    <div id="rxCode" style="font-size:min(9vw,70px)">······</div>
     <div id="qr"></div>
     <div style="margin-top:14px;color:#9aa" id="rxStatus">Ожидание подключения…</div>
+    <button class="btn alt" style="width:auto;padding:8px 16px;font-size:14px;margin-top:16px" onclick="renameScreen()">✏️ Переименовать экран</button>
   </div>
   <video id="rxVideo" class="hide" playsinline autoplay></video>
   <button id="fsBtn" onclick="fullscreen()">⛶ Во весь экран</button>
@@ -2401,25 +2410,37 @@ const PEER_OPTS = Q.get('host') ? {host:Q.get('host'), port:+Q.get('port')||443,
 const $ = id => document.getElementById(id);
 function show(id){ for(const s of ['home','sender','rx']) $(s).classList.toggle('hide', s!==id); }
 function fullscreen(){ const d=document.documentElement; (d.requestFullscreen||d.webkitRequestFullscreen||function(){}).call(d); }
+/* имя экрана -> стабильный технический ID (буквы/цифры, т.к. кириллицу сервер в ID не пускает) */
+function slugId(name){ let h=5381; for(const c of name.trim().toLowerCase()) h=((h<<5)+h+c.charCodeAt(0))>>>0; return 'room-' + h.toString(36); }
 
 /* ===== ПРИЁМНИК (ТВ / доска) ===== */
-let rxPeer, rxRetry;
+let rxPeer, rxRetry, screenName;
+function renameScreen(){
+  const n = (prompt('Как назвать этот экран? (это имя будут искать при подключении)', screenName || '') || '').trim();
+  if (!n) return;
+  screenName = n; localStorage.setItem('castScreenName', n);
+  startReceiver();
+}
 function startReceiver(){
   show('rx');
   clearTimeout(rxRetry);
+  if (!screenName) screenName = (localStorage.getItem('castScreenName') || '').trim();
+  if (!screenName) {
+    screenName = (prompt('Как назвать этот экран? (это имя будут искать при подключении)', 'Экран Golden Kid') || 'Экран').trim() || 'Экран';
+    localStorage.setItem('castScreenName', screenName);
+  }
   if (rxPeer && !rxPeer.destroyed) rxPeer.destroy();
-  const code = String(Math.floor(100000 + Math.random()*900000));
-  const peer = rxPeer = new Peer(PREFIX + code, PEER_OPTS);
+  const peer = rxPeer = new Peer(PREFIX + slugId(screenName), PEER_OPTS);
   peer.on('open', () => {
-    $('rxCode').textContent = code;
+    $('rxCode').textContent = screenName;
     $('rxStatus').textContent = 'Ожидание подключения…';
-    const url = location.href.split('#')[0] + '#c=' + code;
+    const url = location.href.split('#')[0] + '#room=' + encodeURIComponent(screenName);
     const qr = qrcode(0,'M'); qr.addData(url); qr.make();
     $('qr').innerHTML = qr.createImgTag(6, 0);
   });
   peer.on('error', e => {
     if (peer !== rxPeer) return;
-    if (e.type === 'unavailable-id') return startReceiver();
+    if (e.type === 'unavailable-id') { $('rxStatus').textContent = 'Экран с таким именем уже в сети. Нажмите «Переименовать экран».'; return; }
     if (e.type === 'peer-unavailable') return;
     $('rxStatus').textContent = 'Нет связи с сервером (' + e.type + '), повтор через 5 с…';
     rxRetry = setTimeout(startReceiver, 5000);
@@ -2450,8 +2471,37 @@ function answerAsk(ok){
 }
 
 /* ===== ОТПРАВИТЕЛЬ ===== */
-let txPeer, txCall, txStream;
+let txPeer, txCall, txStream, target = null;
 function status(t){ $('sStatus').textContent = t; }
+
+function getScreens(){ try { return JSON.parse(localStorage.getItem('castScreens') || '[]'); } catch(e){ return []; } }
+function saveScreens(a){ localStorage.setItem('castScreens', JSON.stringify(a)); }
+function renderScreens(){
+  const arr = getScreens(); const box = $('screens');
+  box.innerHTML = '';
+  if (!arr.length) { box.innerHTML = '<p><small>Экранов пока нет. Нажмите «Добавить экран» и впишите имя так, как оно показано на ТВ / доске.</small></p>'; return; }
+  arr.forEach(n => {
+    const wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;gap:8px;align-items:center';
+    const b = document.createElement('button'); b.className = 'btn' + (target && target.label===n ? '' : ' alt');
+    b.style.flex = '1'; b.textContent = '📺 ' + n; b.onclick = () => selectScreen(n);
+    const x = document.createElement('button'); x.className = 'btn alt'; x.style.cssText = 'width:auto;padding:0 16px'; x.textContent = '✕';
+    x.onclick = () => { saveScreens(getScreens().filter(s => s!==n)); if(target&&target.label===n){target=null;$('whatToShow').classList.add('hide');} renderScreens(); };
+    wrap.append(b, x); box.append(wrap);
+  });
+}
+function addScreen(){
+  const n = (prompt('Имя экрана — впишите точно так, как показано на ТВ / доске') || '').trim();
+  if (!n) return;
+  const arr = getScreens(); if (!arr.includes(n)) { arr.push(n); saveScreens(arr); }
+  renderScreens(); selectScreen(n);
+}
+function selectScreen(n){
+  target = { label: n, id: PREFIX + slugId(n) };
+  $('targetLabel').textContent = n;
+  $('whatToShow').classList.remove('hide');
+  renderScreens();
+  status('Выбран экран «' + n + '». Теперь выберите, что показать.');
+}
 function getPeer(){
   return new Promise((res, rej) => {
     if (txPeer && !txPeer.destroyed && txPeer.open) return res(txPeer);
@@ -2461,20 +2511,19 @@ function getPeer(){
   });
 }
 async function send(stream){
-  const code = $('code').value.trim();
-  if (!/^\d{6}$/.test(code)) { status('Введите 6-значный код'); stream.getTracks().forEach(t=>t.stop()); return; }
+  if (!target) { status('Сначала выберите экран из списка'); stream.getTracks().forEach(t=>t.stop()); return; }
   stopCast(true);
   txStream = stream;
   $('preview').srcObject = stream; $('preview').classList.remove('hide');
-  status('Подключение…');
+  status('Подключение к «' + target.label + '»…');
   const peer = await getPeer();
   const myName = ($('name').value.trim() || 'Golden Kid').slice(0,24);
-  txCall = peer.call(PREFIX + code, stream, { metadata: { name: myName } });
-  status('Запрос отправлен. Подтвердите на экране…');
+  txCall = peer.call(target.id, stream, { metadata: { name: myName } });
+  status('Запрос отправлен на «' + target.label + '». Подтвердите на том экране…');
   txCall.on('stream', ()=>{});
   const pc = txCall.peerConnection;
   if (pc) pc.addEventListener('connectionstatechange', () => {
-    if (pc.connectionState==='connected') status('✅ Идёт трансляция на экран ' + code);
+    if (pc.connectionState==='connected') status('✅ Идёт трансляция на «' + target.label + '»');
     if (pc.connectionState==='failed') status('❌ Не удалось соединиться (сеть блокирует P2P)');
   });
   $('bStop').classList.remove('hide');
@@ -2522,8 +2571,13 @@ function stopCast(silent){
 }
 
 /* Открыли по QR-коду → сразу экран отправителя с кодом */
-const m = location.hash.match(/c=(\d{6})/);
-if (m) { show('sender'); $('code').value = m[1]; status('Код подставлен. Выберите, что показать.'); }
+renderScreens();
+const m = location.hash.match(/room=([^&]+)/);
+if (m) {
+  const n = decodeURIComponent(m[1]);
+  const arr = getScreens(); if (!arr.includes(n)) { arr.push(n); saveScreens(arr); }
+  show('sender'); renderScreens(); selectScreen(n);
+}
 </script>
 </body>
 </html>
