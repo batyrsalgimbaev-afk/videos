@@ -2346,8 +2346,8 @@ small{color:#778}
 <div id="home" class="wrap">
   <h1>📺 Cast</h1>
   <p class="sub">Трансляция экрана, камеры или файла на телевизор, проектор или интерактивную доску. Работает в любом браузере.</p>
-  <button class="btn" onclick="startReceiver()">Это экран (ТВ / доска)</button>
-  <button class="btn alt" onclick="show('sender')">Это моё устройство (ПК / телефон)</button>
+  <button class="btn" onclick="startReceiver()">📺 Это экран (ТВ / доска)</button>
+  <button class="btn alt" onclick="openSender()">📡 Подключённые устройства</button>
   <p><small>Оба устройства должны быть в интернете. Код подключения меняется при каждом запуске.</small></p>
 </div>
 
@@ -2356,7 +2356,10 @@ small{color:#778}
   <h1>Куда подключиться</h1>
   <input id="name" maxlength="24" placeholder="Ваше имя" value="Golden Kid" style="font-size:18px;letter-spacing:0;margin-bottom:14px">
 
-  <div style="font-weight:600;margin:4px 0 8px;color:#9ad">Экраны:</div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0 8px">
+    <span style="font-weight:600;color:#9ad">Подключённые устройства:</span>
+    <button class="btn alt" style="width:auto;padding:6px 12px;font-size:13px;margin:0" onclick="pingAll()">🔄 Обновить</button>
+  </div>
   <div id="screens"></div>
   <button class="btn alt" onclick="addScreen()">➕ Добавить экран по имени</button>
 
@@ -2446,6 +2449,7 @@ function startReceiver(){
     rxRetry = setTimeout(startReceiver, 5000);
   });
   peer.on('disconnected', () => { if (peer === rxPeer && !peer.destroyed) setTimeout(() => peer.reconnect(), 2000); });
+  peer.on('connection', c => { c.on('open', () => setTimeout(() => { try { c.close(); } catch(e){} }, 500)); }); // ответ на проверку «в сети»
   peer.on('call', call => {
     const name = (call.metadata && call.metadata.name) ? String(call.metadata.name).slice(0,24) : 'Устройство';
     pendingCall = call;
@@ -2476,18 +2480,45 @@ function status(t){ $('sStatus').textContent = t; }
 
 function getScreens(){ try { return JSON.parse(localStorage.getItem('castScreens') || '[]'); } catch(e){ return []; } }
 function saveScreens(a){ localStorage.setItem('castScreens', JSON.stringify(a)); }
+function openSender(){ show('sender'); renderScreens(); pingAll(); }
 function renderScreens(){
   const arr = getScreens(); const box = $('screens');
   box.innerHTML = '';
-  if (!arr.length) { box.innerHTML = '<p><small>Экранов пока нет. Нажмите «Добавить экран» и впишите имя так, как оно показано на ТВ / доске.</small></p>'; return; }
+  if (!arr.length) { box.innerHTML = '<p><small>Устройств пока нет. Нажмите «Добавить экран» и впишите имя так, как оно показано на ТВ / доске. Дальше оно будет появляться здесь само, со значком «в сети».</small></p>'; return; }
   arr.forEach(n => {
     const wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;gap:8px;align-items:center';
     const b = document.createElement('button'); b.className = 'btn' + (target && target.label===n ? '' : ' alt');
-    b.style.flex = '1'; b.textContent = '📺 ' + n; b.onclick = () => selectScreen(n);
-    const x = document.createElement('button'); x.className = 'btn alt'; x.style.cssText = 'width:auto;padding:0 16px'; x.textContent = '✕';
+    b.style.cssText = 'flex:1;display:flex;align-items:center;gap:10px;justify-content:flex-start';
+    const dot = document.createElement('span'); dot.dataset.n = n; dot.textContent = scrStatus[n] || '⏳'; dot.style.fontSize = '14px';
+    const lbl = document.createElement('span'); lbl.textContent = n;
+    b.append(dot, lbl); b.onclick = () => selectScreen(n);
+    const x = document.createElement('button'); x.className = 'btn alt'; x.style.cssText = 'width:auto;padding:0 16px;margin:10px 0'; x.textContent = '✕';
     x.onclick = () => { saveScreens(getScreens().filter(s => s!==n)); if(target&&target.label===n){target=null;$('whatToShow').classList.add('hide');} renderScreens(); };
     wrap.append(b, x); box.append(wrap);
   });
+}
+const scrStatus = {};
+function setDot(n, ch){ scrStatus[n] = ch; document.querySelectorAll('#screens span[data-n]').forEach(s => { if (s.dataset.n === n) s.textContent = ch; }); }
+function pingScreen(name){
+  return new Promise(async resolve => {
+    let done = false; const fin = v => { if (!done) { done = true; resolve(v); } };
+    try {
+      const peer = await getPeer();
+      const c = peer.connect(PREFIX + slugId(name), { reliable: false });
+      const t = setTimeout(() => { try { c.close(); } catch(e){} fin(false); }, 4000);
+      c.on('open', () => { clearTimeout(t); fin(true); setTimeout(() => { try { c.close(); } catch(e){} }, 300); });
+      c.on('error', () => { clearTimeout(t); fin(false); });
+    } catch(e) { fin(false); }
+  });
+}
+let pinging = false;
+async function pingAll(){
+  if (pinging) return; pinging = true;
+  for (const n of getScreens()) {
+    setDot(n, '⏳');
+    setDot(n, (await pingScreen(n)) ? '🟢' : '⚪');
+  }
+  pinging = false;
 }
 function addScreen(){
   const n = (prompt('Имя экрана — впишите точно так, как показано на ТВ / доске') || '').trim();
@@ -2507,7 +2538,7 @@ function getPeer(){
     if (txPeer && !txPeer.destroyed && txPeer.open) return res(txPeer);
     txPeer = new Peer(PEER_OPTS);
     txPeer.on('open', () => res(txPeer));
-    txPeer.on('error', e => { status('Ошибка: ' + (e.type==='peer-unavailable' ? 'экран с таким кодом не найден' : e.type)); rej(e); });
+    txPeer.on('error', e => { if (e.type === 'peer-unavailable') return; status('Ошибка связи: ' + e.type); rej(e); });
   });
 }
 async function send(stream){
@@ -2521,11 +2552,13 @@ async function send(stream){
   txCall = peer.call(target.id, stream, { metadata: { name: myName } });
   status('Запрос отправлен на «' + target.label + '». Подтвердите на том экране…');
   txCall.on('stream', ()=>{});
+  let connected = false;
   const pc = txCall.peerConnection;
   if (pc) pc.addEventListener('connectionstatechange', () => {
-    if (pc.connectionState==='connected') status('✅ Идёт трансляция на «' + target.label + '»');
+    if (pc.connectionState==='connected') { connected = true; status('✅ Идёт трансляция на «' + target.label + '»'); }
     if (pc.connectionState==='failed') status('❌ Не удалось соединиться (сеть блокирует P2P)');
   });
+  setTimeout(() => { if (!connected && txStream === stream) status('⚠️ «' + target.label + '» не в сети или не подтвердил. Проверьте, что экран включён.'); }, 9000);
   $('bStop').classList.remove('hide');
   stream.getVideoTracks()[0]?.addEventListener('ended', () => stopCast());
 }
