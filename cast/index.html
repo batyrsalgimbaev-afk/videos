@@ -2355,6 +2355,7 @@ small{color:#778}
 <div id="sender" class="wrap hide">
   <h1>Подключиться к экрану</h1>
   <p class="sub">Введите код, который показан на ТВ / доске</p>
+  <input id="name" maxlength="24" placeholder="Ваше имя" value="Golden Kid" style="font-size:18px;letter-spacing:0;margin-bottom:10px">
   <input id="code" inputmode="numeric" maxlength="6" placeholder="000000">
   <div class="status" id="sStatus"></div>
   <button class="btn" id="bScreen" onclick="castScreen()">🖥 Показать экран</button>
@@ -2380,6 +2381,17 @@ small{color:#778}
   </div>
   <video id="rxVideo" class="hide" playsinline autoplay></video>
   <button id="fsBtn" onclick="fullscreen()">⛶ Во весь экран</button>
+
+  <!-- Полноэкранный запрос на подключение -->
+  <div id="ask" class="hide" style="position:absolute;inset:0;background:rgba(5,8,14,.97);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px">
+    <div style="font-size:min(6vw,40px);color:#9aa">Запрос на подключение</div>
+    <div id="askName" style="font-size:min(12vw,110px);font-weight:800;margin:14px 0;color:#fff"></div>
+    <div style="font-size:min(5vw,30px);color:#9aa;margin-bottom:34px">хочет показать экран / камеру</div>
+    <div class="row" style="width:min(90vw,520px)">
+      <button class="btn" style="background:#1fbf5a" onclick="answerAsk(true)">✅ Разрешить</button>
+      <button class="btn alt" onclick="answerAsk(false)">✖ Отклонить</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -2414,14 +2426,26 @@ function startReceiver(){
   });
   peer.on('disconnected', () => { if (peer === rxPeer && !peer.destroyed) setTimeout(() => peer.reconnect(), 2000); });
   peer.on('call', call => {
-    call.answer();
-    call.on('stream', stream => {
-      $('rxInfo').classList.add('hide');
-      const v = $('rxVideo'); v.classList.remove('hide'); v.srcObject = stream;
-      v.play().catch(() => { v.muted = true; v.play(); });
-    });
-    const back = () => { $('rxVideo').classList.add('hide'); $('rxVideo').srcObject=null; $('rxInfo').classList.remove('hide'); $('rxStatus').textContent='Ожидание подключения…'; };
+    const name = (call.metadata && call.metadata.name) ? String(call.metadata.name).slice(0,24) : 'Устройство';
+    pendingCall = call;
+    $('askName').textContent = name;
+    $('ask').classList.remove('hide');
+    const back = () => { $('ask').classList.add('hide'); $('rxVideo').classList.add('hide'); $('rxVideo').srcObject=null; $('rxInfo').classList.remove('hide'); $('rxStatus').textContent='Ожидание подключения…'; pendingCall=null; };
     call.on('close', back); call.on('error', back);
+    call._back = back;
+  });
+}
+let pendingCall;
+function answerAsk(ok){
+  const call = pendingCall; pendingCall = null;
+  $('ask').classList.add('hide');
+  if (!call) return;
+  if (!ok) { call.close(); return; }
+  call.answer();
+  call.on('stream', stream => {
+    $('rxInfo').classList.add('hide');
+    const v = $('rxVideo'); v.classList.remove('hide'); v.srcObject = stream;
+    v.play().catch(() => { v.muted = true; v.play(); });
   });
 }
 
@@ -2444,7 +2468,9 @@ async function send(stream){
   $('preview').srcObject = stream; $('preview').classList.remove('hide');
   status('Подключение…');
   const peer = await getPeer();
-  txCall = peer.call(PREFIX + code, stream);
+  const myName = ($('name').value.trim() || 'Golden Kid').slice(0,24);
+  txCall = peer.call(PREFIX + code, stream, { metadata: { name: myName } });
+  status('Запрос отправлен. Подтвердите на экране…');
   txCall.on('stream', ()=>{});
   const pc = txCall.peerConnection;
   if (pc) pc.addEventListener('connectionstatechange', () => {
