@@ -114,6 +114,12 @@ function drawChar(cv,c,s={}){
 }
 /* sprite registry */
 const CH={
+  kate:{coat:'#d86a8a',hat:'bun',hatCol:'#5a3418',bow:'#f4f0e0',scarf:'#f4f0e0'},maggie:{coat:'#3a6aa8',hat:'bun',hatCol:'#3a2210',bow:'#d8302a',scarf:'#f4f0e0'},
+  mom:{coat:'#5a4a5a',hat:'bun',hatCol:'#6a5a4a',scarf:'#e8e0d0',vest:'#e8e0d0'},dad:{coat:'#4a3a2a',hat:'none',hair:'#6a5a4a',beard:1,vest:'#8a6a3a'},
+  mold:{coat:'#1e1e26',hat:'bun',hatCol:'#9a948c',scarf:'#e8e0d0'},nb1:{coat:'#6a3a2a',hat:'bowler',mustache:1,hair:'#3a2a1a'},nb2:{coat:'#7a6a3a',hat:'bun',hatCol:'#4a2a18',scarf:'#f0e0c0'},
+  kd1:{coat:'#6a4a2a',hat:'cap',hatCol:'#3a3a3a',hair:'#3a2418'},kd2:{coat:'#3a5a7a',hat:'cap',hatCol:'#7a2a1a'},kd3:{coat:'#8a5a3a',hat:'none',hair:'#d8b060',scarf:'#c8302a'},
+  nurlan:{coat:'#5a6a3a',hat:'ushanka',hatCol:'#5a4030',mustache:1,hair:'#2a1a10',scarf:'#c8a040'},aksakal:{coat:'#3a3a4a',hat:'beanie',hatCol:'#1a1a1a',beard:1,hair:'#ecE8e0',vest:'#6a4a2a'},
+  fs1:{coat:'#2a4a6a',hat:'cap',hatCol:'#4a4a4a',mustache:1,hair:'#2a2a2a'},fs2:{coat:'#6a4a2a',hat:'beanie',hatCol:'#7a2a1a'},
   den:{coat:'#2a3a4a',hat:'helmet',hatCol:'#e8e4d8',lamp:1,dirt:3,scarf:'#c83a2a'},brig:{coat:'#3a3a32',hat:'helmet',hatCol:'#f0c030',lamp:1,mustache:1,hair:'#2a1a10',dirt:5},
   mn1:{coat:'#2a2e36',hat:'helmet',hatCol:'#e8e4d8',lamp:1,dirt:7,beard:1,hair:'#3a2a1a'},mn2:{coat:'#34302a',hat:'helmet',hatCol:'#d8d4c8',lamp:1,dirt:9},mn3:{coat:'#2e3640',hat:'helmet',hatCol:'#f0c030',lamp:1,dirt:11,mustache:1,hair:'#5a4a3a'},
   old:{coat:'#4a4e56',hat:'none',hair:'#d8d4cc',beard:1,vest:'#6a6a70'},denup:{coat:'#2a3a4a',hat:'none',hair:'#3a2418',dirt:3,scarf:'#c83a2a'},
