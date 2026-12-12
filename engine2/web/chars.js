@@ -109,11 +109,18 @@ function drawChar(cv,c,s={}){
     g.fillStyle=on?'#fff6c0':'#777';if(on){g.shadowColor='#ffe890';g.shadowBlur=40}g.beginPath();g.arc(128,hy-53,10,0,7);g.fill();g.shadowBlur=0}
   if(hat==='bowler'){g.fillStyle='#2a2a2a';g.beginPath();g.arc(128,hy-40,52,Math.PI,0);g.fill();g.stroke();g.beginPath();g.ellipse(128,hy-38,80,12,0,0,7);g.fill();g.stroke()}
   g.restore();
+  if(s.shh){g.fillStyle='#f7f3ea';g.strokeStyle=OL;g.lineWidth=4;g.beginPath();g.roundRect(121,96,14,46,7);g.fill();g.stroke();g.beginPath();g.arc(128,150,13,0,7);g.fill();g.stroke()}
   if(s.zzz){g.fillStyle='#fff';g.strokeStyle=OL;g.lineWidth=5;g.font='900 34px M';for(let i=0;i<3;i++){const p=(((s.t||0)*.5+i/3)%1);g.globalAlpha=1-p;g.strokeText('Z',196+p*30+i*4,70-p*60);g.fillText('Z',196+p*30+i*4,70-p*60)}g.globalAlpha=1}
   g.restore();
 }
 /* sprite registry */
 const CH={
+  prof1:{coat:'#2a2a32',hat:'bowler',mustache:1,hair:'#3a2a1a',vest:'#8a6a4a'},prof2:{coat:'#4a3a2a',hat:'none',hair:'#d8d4cc',beard:1,glasses:1,vest:'#c8b890'},stais:{coat:'#3a4a3a',hat:'none',hair:'#2a1a10',mustache:1,glasses:1,vest:'#e0d2b0'},
+  lab1:{coat:'#f4f4f0',hat:'none',hair:'#6a4a2a',glasses:1,scarf:'#2a6ab8'},lab2:{coat:'#f4f4f0',hat:'bun',hatCol:'#2a1a10',scarf:'#c83a2a'},
+  hip:{coat:'#f0ebe0',hat:'none',hair:'#5a4a3a',beard:1,scarf:'#3a6aa8'},gk2:{coat:'#e8dcc0',hat:'none',hair:'#2a1a10',scarf:'#c8402a'},
+  sp1:{coat:'#2a4a7a',hat:'beanie',hatCol:'#c8302a',mustache:1,hair:'#1a1a1a'},sp2:{coat:'#e8e0d0',hat:'cap',hatCol:'#2a2a2a',beard:1,hair:'#3a2a1a'},
+  erik:{coat:'#2a5a9a',hat:'none',hair:'#1a1a1a',scarf:'#d8402a'},apa:{coat:'#3a3248',hat:'bun',hatCol:'#ecE8e0',scarf:'#f4f0e6',vest:'#7a2a3a',skin:'#eef0ea'},
+  ana:{coat:'#8a3a3a',hat:'bun',hatCol:'#2a1a10',scarf:'#e8d8a0'},
   kate:{coat:'#d86a8a',hat:'bun',hatCol:'#5a3418',bow:'#f4f0e0',scarf:'#f4f0e0'},maggie:{coat:'#3a6aa8',hat:'bun',hatCol:'#3a2210',bow:'#d8302a',scarf:'#f4f0e0'},
   mom:{coat:'#5a4a5a',hat:'bun',hatCol:'#6a5a4a',scarf:'#e8e0d0',vest:'#e8e0d0'},dad:{coat:'#4a3a2a',hat:'none',hair:'#6a5a4a',beard:1,vest:'#8a6a3a'},
   mold:{coat:'#1e1e26',hat:'bun',hatCol:'#9a948c',scarf:'#e8e0d0'},nb1:{coat:'#6a3a2a',hat:'bowler',mustache:1,hair:'#3a2a1a'},nb2:{coat:'#7a6a3a',hat:'bun',hatCol:'#4a2a18',scarf:'#f0e0c0'},
