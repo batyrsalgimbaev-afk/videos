@@ -36,6 +36,8 @@ import javax.microedition.khronos.opengles.GL10;
 
 public class VrRenderer implements GLSurfaceView.Renderer, SensorEventListener, SurfaceTexture.OnFrameAvailableListener {
     static volatile int contentW = 0, contentH = 0;
+    static volatile int physRotStatic = 90;
+    private static final int[][] BONES = {{0,1},{1,2},{2,3},{3,4},{0,5},{5,6},{6,7},{7,8},{5,9},{9,10},{10,11},{11,12},{9,13},{13,14},{14,15},{15,16},{13,17},{17,18},{18,19},{19,20},{0,17}};
 
     private final TapService svc;
     private final MediaProjection projection;
@@ -48,7 +50,8 @@ public class VrRenderer implements GLSurfaceView.Renderer, SensorEventListener, 
     private boolean fboReady = false;
 
     // programs
-    private int pColor, pTex, pOes, pComp, pCursor;
+    private int pColor, pTex, pOes, pComp, pCursor, pDot, hintTex;
+    private FloatBuffer boneBuf;
     private FloatBuffer quad, grid;
     private int gridVerts;
 
@@ -93,6 +96,16 @@ public class VrRenderer implements GLSurfaceView.Renderer, SensorEventListener, 
     private float dwellProg = 0f;
     private volatile boolean clickReq = false;
 
+    // hands (head space -> world)
+    private final float[][] handHead = new float[2][63], handTarget = new float[2][63], handWorld = new float[2][63];
+    private final boolean[] handVis = new boolean[2];
+    private long lastHandFrame = 0;
+    private float pinchD = 1f;
+    private boolean handActive = false, wasPinching = false, pressing = false;
+    private float pressSX, pressSY;
+    private long startedAt = 0;
+    private final float[] invView = new float[16];
+
     private final float[] proj = new float[16], view = new float[16], eyeView = new float[16], tmp = new float[16],
             base = new float[16], model = new float[16], mvp = new float[16], vp = new float[16];
 
@@ -134,7 +147,7 @@ public class VrRenderer implements GLSurfaceView.Renderer, SensorEventListener, 
         int type = e.sensor.getType();
         if (type == Sensor.TYPE_ACCELEROMETER) {
             float ax = e.values[0], ay = e.values[1];
-            if (Math.abs(ax) > 6f && Math.abs(ax) > Math.abs(ay) * 1.5f) physRot = ax > 0 ? 90 : 270;
+            if (Math.abs(ax) > 6f && Math.abs(ax) > Math.abs(ay) * 1.5f) { physRot = ax > 0 ? 90 : 270; physRotStatic = physRot; }
             return;
         }
         SensorManager.getRotationMatrixFromVector(rIn, e.values);
@@ -188,6 +201,10 @@ public class VrRenderer implements GLSurfaceView.Renderer, SensorEventListener, 
         pOes = program(vsOes, fsOes);
         pCursor = program(vsTex, fsCursor);
         pComp = program(vsComp, fsComp);
+        String fsDot = "precision mediump float; uniform vec4 col; varying vec2 vuv; void main(){ float r = length(vuv * 2.0 - 1.0); float a = 1.0 - smoothstep(0.5, 1.0, r); if (a < 0.02) discard; gl_FragColor = vec4(mix(vec3(1.0), col.rgb, smoothstep(0.0, 0.55, r)), a * col.a); }";
+        pDot = program(vsTex, fsDot);
+        boneBuf = ByteBuffer.allocateDirect(BONES.length * 2 * 3 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        startedAt = SystemClock.uptimeMillis();
 
         quad = floats(new float[]{-0.5f, -0.5f, 0f, 0f, 0.5f, -0.5f, 1f, 0f, -0.5f, 0.5f, 0f, 1f, 0.5f, 0.5f, 1f, 1f});
         ArrayList<Float> g = new ArrayList<>();
@@ -232,6 +249,7 @@ public class VrRenderer implements GLSurfaceView.Renderer, SensorEventListener, 
         if (old != null) { try { old.release(); } catch (Exception ignored) { } }
 
         buildButtons();
+        hintTex = labelTextureWide("Щипок — нажать · щипок с движением — листать · Выход: 2 пальца на экран или 3× громкость вниз", Color.rgb(20, 18, 50));
     }
 
     @Override
@@ -288,6 +306,8 @@ public class VrRenderer implements GLSurfaceView.Renderer, SensorEventListener, 
             Matrix.setIdentityM(view, 0);
         }
         if (needCenter && haveRot) { tvYaw = yawOf(view); needCenter = false; }
+        Matrix.transposeM(invView, 0, view, 0);
+        processHands();
 
         // TV size from captured content
         float cw = contentW > 0 ? contentW : dispW, ch = contentH > 0 ? contentH : dispH;
@@ -398,6 +418,52 @@ public class VrRenderer implements GLSurfaceView.Renderer, SensorEventListener, 
             drawQuad(pTex, true);
         }
 
+        // hint above the TV (first 15 s)
+        if (SystemClock.uptimeMillis() - startedAt < 15000) {
+            place(0, tvH / 2f + 0.16f, 0.01f, 2.0f, 0.14f);
+            GLES20.glUseProgram(pTex);
+            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(pTex, "mvp"), 1, false, mvp, 0);
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(pTex, "tint"), 1f);
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, hintTex);
+            GLES20.glUniform1i(GLES20.glGetUniformLocation(pTex, "tex"), 0);
+            drawQuad(pTex, true);
+        }
+
+        // hands
+        for (int k = 0; k < 2; k++) {
+            if (!handVis[k]) continue;
+            float[] hw = handWorld[k];
+            boneBuf.position(0);
+            for (int[] b : BONES) {
+                boneBuf.put(hw[b[0] * 3]).put(hw[b[0] * 3 + 1]).put(hw[b[0] * 3 + 2]);
+                boneBuf.put(hw[b[1] * 3]).put(hw[b[1] * 3 + 1]).put(hw[b[1] * 3 + 2]);
+            }
+            boneBuf.position(0);
+            GLES20.glUseProgram(pColor);
+            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(pColor, "mvp"), 1, false, vp, 0);
+            if (k == 0) GLES20.glUniform4f(GLES20.glGetUniformLocation(pColor, "col"), 0.27f, 0.9f, 1f, 0.9f);
+            else GLES20.glUniform4f(GLES20.glGetUniformLocation(pColor, "col"), 0.7f, 0.48f, 1f, 0.9f);
+            int bp = GLES20.glGetAttribLocation(pColor, "pos");
+            GLES20.glEnableVertexAttribArray(bp);
+            GLES20.glVertexAttribPointer(bp, 3, GLES20.GL_FLOAT, false, 12, boneBuf);
+            GLES20.glLineWidth(4f);
+            GLES20.glDrawArrays(GLES20.GL_LINES, 0, BONES.length * 2);
+            GLES20.glDisableVertexAttribArray(bp);
+            GLES20.glUseProgram(pDot);
+            if (k == 0) GLES20.glUniform4f(GLES20.glGetUniformLocation(pDot, "col"), 0.27f, 0.9f, 1f, 1f);
+            else GLES20.glUniform4f(GLES20.glGetUniformLocation(pDot, "col"), 0.7f, 0.48f, 1f, 1f);
+            for (int i = 0; i < 21; i++) {
+                boolean tip = i == 4 || i == 8 || i == 12 || i == 16 || i == 20;
+                float size = tip ? ((i == 4 || i == 8) && wasPinching && k == 0 ? 0.03f : 0.02f) : 0.014f;
+                System.arraycopy(invView, 0, model, 0, 16);
+                model[12] = hw[i * 3]; model[13] = hw[i * 3 + 1]; model[14] = hw[i * 3 + 2];
+                Matrix.scaleM(model, 0, size, size, 1f);
+                Matrix.multiplyMM(mvp, 0, vp, 0, model, 0);
+                GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(pDot, "mvp"), 1, false, mvp, 0);
+                drawQuad(pDot, true);
+            }
+        }
+
         // cursor
         if (hitOk) {
             GLES20.glDisable(GLES20.GL_DEPTH_TEST);
@@ -405,7 +471,8 @@ public class VrRenderer implements GLSurfaceView.Renderer, SensorEventListener, 
             GLES20.glUseProgram(pCursor);
             GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(pCursor, "mvp"), 1, false, mvp, 0);
             GLES20.glUniform1f(GLES20.glGetUniformLocation(pCursor, "prog"), dwellProg);
-            if (hover == -2) GLES20.glUniform4f(GLES20.glGetUniformLocation(pCursor, "col"), 1f, 0.82f, 0.4f, 1f);
+            if (pressing) GLES20.glUniform4f(GLES20.glGetUniformLocation(pCursor, "col"), 0.24f, 0.86f, 0.52f, 1f);
+            else if (hover == -2) GLES20.glUniform4f(GLES20.glGetUniformLocation(pCursor, "col"), 1f, 0.82f, 0.4f, 1f);
             else GLES20.glUniform4f(GLES20.glGetUniformLocation(pCursor, "col"), 0.27f, 0.9f, 1f, 1f);
             drawQuad(pCursor, true);
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
@@ -440,39 +507,121 @@ public class VrRenderer implements GLSurfaceView.Renderer, SensorEventListener, 
     }
 
     // ===================== interaction =====================
-    private void updateInteraction() {
-        float fx = -view[2], fy = -view[6], fz = -view[10];
+    private boolean planeHit(float dx, float dy, float dz) {
         double a = Math.toRadians(-tvYaw);
         float c = (float) Math.cos(a), s = (float) Math.sin(a);
-        float lx = c * fx + s * fz, lz = -s * fx + c * fz;
-        hitOk = false;
+        float lx = c * dx + s * dz, lz = -s * dx + c * dz;
+        if (lz >= -0.05f) return false;
+        float t = -tvDist / lz;
+        hitX = t * lx;
+        hitY = t * dy;
+        return Math.abs(hitX) < 6f && Math.abs(hitY) < 4f;
+    }
+
+    private int targetAt(float x, float y) {
+        if (Math.abs(x) <= tvWE / 2f && Math.abs(y) <= tvH / 2f) return -2;
+        for (int i = 0; i < btns.size(); i++) {
+            Btn b = btns.get(i);
+            if (Math.abs(x - b.x) <= b.w / 2f && Math.abs(y - b.y) <= b.h / 2f) return i;
+        }
+        return -1;
+    }
+
+    private float screenX(float x) { return (x / tvWE + 0.5f) * dispW; }
+    private float screenY(float y) { return (1f - (y / tvH + 0.5f)) * dispH; }
+
+    private void updateInteraction() {
+        long now = SystemClock.uptimeMillis();
         int h = -1;
-        if (lz < -0.05f) {
-            float t = -tvDist / lz;
-            hitX = t * lx;
-            hitY = t * fy;
-            hitOk = Math.abs(hitX) < 6f && Math.abs(hitY) < 4f;
-            if (Math.abs(hitX) <= tvWE / 2f && Math.abs(hitY) <= tvH / 2f) h = -2;
-            else {
-                for (int i = 0; i < btns.size(); i++) {
-                    Btn b = btns.get(i);
-                    if (Math.abs(hitX - b.x) <= b.w / 2f && Math.abs(hitY - b.y) <= b.h / 2f) { h = i; break; }
-                }
+        if (handActive) {
+            // ray from the eyes through the pinch point
+            float px = (handWorld[0][4 * 3] + handWorld[0][8 * 3]) / 2f;
+            float py = (handWorld[0][4 * 3 + 1] + handWorld[0][8 * 3 + 1]) / 2f;
+            float pz = (handWorld[0][4 * 3 + 2] + handWorld[0][8 * 3 + 2]) / 2f;
+            float len = (float) Math.sqrt(px * px + py * py + pz * pz);
+            hitOk = len > 0.01f && planeHit(px / len, py / len, pz / len);
+            if (hitOk) h = targetAt(hitX, hitY);
+            boolean pin = pinchD < (wasPinching ? 0.05f : 0.03f);
+            if (pin && !wasPinching) {
+                if (h == -2) { pressing = true; pressSX = screenX(hitX); pressSY = screenY(hitY); svc.vibrate(15); }
+                else if (h >= 0) fire(h);
+            } else if (!pin && wasPinching && pressing) {
+                pressing = false;
+                float ex = hitOk ? screenX(Math.max(-tvWE / 2f, Math.min(tvWE / 2f, hitX))) : pressSX;
+                float ey = hitOk ? screenY(Math.max(-tvH / 2f, Math.min(tvH / 2f, hitY))) : pressSY;
+                if (Math.hypot(ex - pressSX, ey - pressSY) > dispW * 0.04f) svc.swipe(pressSX, pressSY, ex, ey);
+                else svc.tap(pressSX, pressSY);
+            }
+            wasPinching = pin;
+            dwellTarget = -1;
+            dwellProg = 0f;
+        } else {
+            if (pressing) pressing = false;
+            wasPinching = false;
+            float fx = -view[2], fy = -view[6], fz = -view[10];
+            hitOk = planeHit(fx, fy, fz);
+            if (hitOk) h = targetAt(hitX, hitY);
+            if (h >= 0) {
+                if (h != dwellTarget) { dwellTarget = h; dwellStart = now; }
+                dwellProg = Math.max(0f, (now - dwellStart) / 1300f);
+                if (dwellProg >= 1f) { fire(h); dwellStart = now + 700; dwellProg = 0f; }
+            } else {
+                dwellTarget = -1;
+                dwellProg = 0f;
             }
         }
         hover = h;
-        long now = SystemClock.uptimeMillis();
-        if (h >= 0) {
-            if (h != dwellTarget) { dwellTarget = h; dwellStart = now; }
-            dwellProg = Math.max(0f, (now - dwellStart) / 1300f);
-            if (dwellProg >= 1f) { fire(h); dwellStart = now + 700; dwellProg = 0f; }
-        } else {
-            dwellTarget = -1;
-            dwellProg = 0f;
-        }
         if (clickReq) {
             clickReq = false;
             fire(h);
+        }
+    }
+
+    private void processHands() {
+        HandTracker.Frame f = HandTracker.latest;
+        long now = SystemClock.uptimeMillis();
+        boolean vis = f != null && f.n > 0 && now - f.t < 350;
+        if (!vis) { handActive = false; handVis[0] = handVis[1] = false; return; }
+        if (f.t != lastHandFrame) {
+            boolean fresh = !handActive;
+            lastHandFrame = f.t;
+            float tH = (float) Math.tan(Math.toRadians(33)), tV = tH * f.h / Math.max(1f, f.w);
+            int[] P = {0, 5, 9, 13, 17};
+            for (int k = 0; k < 2; k++) {
+                if (k >= f.n) { handVis[k] = false; continue; }
+                float[] im = f.img[k], wl = f.world[k];
+                float tcx = 0, tcy = 0, wcx = 0, wcy = 0, wcz = 0;
+                for (int i : P) { tcx += (im[i * 2] - 0.5f) * 2 * tH; tcy += (im[i * 2 + 1] - 0.5f) * 2 * tV; wcx += wl[i * 3]; wcy += wl[i * 3 + 1]; wcz += wl[i * 3 + 2]; }
+                tcx /= 5; tcy /= 5; wcx /= 5; wcy /= 5; wcz /= 5;
+                float sw = 0, st2 = 0;
+                for (int i = 0; i < 21; i++) {
+                    float tx = (im[i * 2] - 0.5f) * 2 * tH - tcx, ty = (im[i * 2 + 1] - 0.5f) * 2 * tV - tcy;
+                    st2 += (float) Math.hypot(tx, ty);
+                    sw += (float) Math.hypot(wl[i * 3] - wcx, wl[i * 3 + 1] - wcy);
+                }
+                float d = clamp(sw / Math.max(st2, 1e-4f), 0.15f, 1.0f);
+                float cx = tcx * d, cy = -tcy * d, cz = -d;
+                for (int i = 0; i < 21; i++) {
+                    handTarget[k][i * 3] = cx + (wl[i * 3] - wcx);
+                    handTarget[k][i * 3 + 1] = cy - (wl[i * 3 + 1] - wcy);
+                    handTarget[k][i * 3 + 2] = cz - (wl[i * 3 + 2] - wcz);
+                }
+                if (fresh || !handVis[k]) System.arraycopy(handTarget[k], 0, handHead[k], 0, 63);
+                handVis[k] = true;
+            }
+            float dx = f.world[0][12] - f.world[0][24], dy = f.world[0][13] - f.world[0][25], dz = f.world[0][14] - f.world[0][26];
+            pinchD = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        }
+        handActive = handVis[0];
+        float[] v4 = new float[4], o4 = new float[4];
+        for (int k = 0; k < 2; k++) {
+            if (!handVis[k]) continue;
+            for (int i = 0; i < 63; i++) handHead[k][i] += (handTarget[k][i] - handHead[k][i]) * 0.55f;
+            for (int i = 0; i < 21; i++) {
+                v4[0] = handHead[k][i * 3]; v4[1] = handHead[k][i * 3 + 1]; v4[2] = handHead[k][i * 3 + 2]; v4[3] = 0f;
+                Matrix.multiplyMV(o4, 0, invView, 0, v4, 0);
+                handWorld[k][i * 3] = o4[0]; handWorld[k][i * 3 + 1] = o4[1]; handWorld[k][i * 3 + 2] = o4[2];
+            }
         }
     }
 
@@ -561,6 +710,36 @@ public class VrRenderer implements GLSurfaceView.Renderer, SensorEventListener, 
         android.graphics.Matrix flip = new android.graphics.Matrix();
         flip.preScale(1f, -1f);
         Bitmap flipped = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), flip, false);
+        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, flipped, 0);
+        bmp.recycle();
+        flipped.recycle();
+        return t[0];
+    }
+
+    private int labelTextureWide(String label, int color) {
+        Bitmap bmp = Bitmap.createBitmap(1400, 98, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(bmp);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(color);
+        cv.drawRoundRect(new RectF(2, 2, 1398, 96), 40, 40, p);
+        p.setColor(Color.WHITE);
+        p.setTypeface(Typeface.DEFAULT_BOLD);
+        p.setTextAlign(Paint.Align.CENTER);
+        float size = 44;
+        p.setTextSize(size);
+        while (p.measureText(label) > 1340 && size > 16) { size -= 1; p.setTextSize(size); }
+        Paint.FontMetrics fm = p.getFontMetrics();
+        android.graphics.Matrix flip = new android.graphics.Matrix();
+        cv.drawText(label, 700, 49 - (fm.ascent + fm.descent) / 2f, p);
+        flip.preScale(1f, -1f);
+        Bitmap flipped = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), flip, false);
+        int[] t = new int[1];
+        GLES20.glGenTextures(1, t, 0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, t[0]);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
         GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, flipped, 0);
         bmp.recycle();
         flipped.recycle();

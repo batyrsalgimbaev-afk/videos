@@ -2,7 +2,11 @@ package com.vrlounge.mirror;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.view.KeyEvent;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.media.projection.MediaProjection;
@@ -29,6 +33,9 @@ public class TapService extends AccessibilityService {
     private long downAt = 0;
     private float downX, downY;
     private boolean longDone = false;
+    private final long[] volTimes = new long[3];
+    private int volIdx = 0;
+    private BroadcastReceiver screenOff;
 
     @Override
     protected void onServiceConnected() {
@@ -78,6 +85,11 @@ public class TapService extends AccessibilityService {
             try {
                 wm.addView(glView, lp);
                 renderer.startSensors();
+                screenOff = new BroadcastReceiver() {
+                    @Override public void onReceive(Context c, Intent i) { stopAll(); }
+                };
+                if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF), Context.RECEIVER_NOT_EXPORTED);
+                else registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
             } catch (Exception e) {
                 glView = null;
                 renderer = null;
@@ -87,6 +99,9 @@ public class TapService extends AccessibilityService {
 
     void hideVr() {
         main.post(() -> {
+            if (screenOff != null) { try { unregisterReceiver(screenOff); } catch (Exception ignored) { } screenOff = null; }
+            main.removeCallbacks(longPress);
+            main.removeCallbacks(exitHold);
             if (glView == null) return;
             if (renderer != null) renderer.release();
             try { wm.removeView(glView); } catch (Exception ignored) { }
@@ -98,7 +113,8 @@ public class TapService extends AccessibilityService {
     void stopAll() {
         main.post(() -> {
             hideVr();
-            startService(new Intent(this, MirrorService.class).setAction(MirrorService.ACTION_STOP));
+            try { startService(new Intent(this, MirrorService.class).setAction(MirrorService.ACTION_STOP)); } catch (Exception ignored) { }
+            vibrate(120);
         });
     }
 
@@ -110,12 +126,17 @@ public class TapService extends AccessibilityService {
                 downX = e.getX(); downY = e.getY();
                 longDone = false;
                 main.postDelayed(longPress, 800);
+                main.postDelayed(exitHold, 3000);
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (e.getPointerCount() >= 2) { stopAll(); return true; }
                 break;
             case MotionEvent.ACTION_MOVE:
-                if (Math.hypot(e.getX() - downX, e.getY() - downY) > 40) main.removeCallbacks(longPress);
+                if (Math.hypot(e.getX() - downX, e.getY() - downY) > 40) { main.removeCallbacks(longPress); main.removeCallbacks(exitHold); }
                 break;
             case MotionEvent.ACTION_UP:
                 main.removeCallbacks(longPress);
+                main.removeCallbacks(exitHold);
                 if (!longDone && SystemClock.uptimeMillis() - downAt < 600) {
                     final VrRenderer r = renderer;
                     if (glView != null) glView.queueEvent(r::requestClick);
@@ -123,9 +144,26 @@ public class TapService extends AccessibilityService {
                 break;
             case MotionEvent.ACTION_CANCEL:
                 main.removeCallbacks(longPress);
+                main.removeCallbacks(exitHold);
                 break;
         }
         return true;
+    }
+
+    private final Runnable exitHold = () -> { vibrate(200); stopAll(); };
+
+    /** Volume down pressed 3 times within 1.5 s, or held, exits VR. */
+    @Override
+    protected boolean onKeyEvent(KeyEvent e) {
+        if (glView == null || e.getKeyCode() != KeyEvent.KEYCODE_VOLUME_DOWN || e.getAction() != KeyEvent.ACTION_DOWN) return false;
+        if (e.getRepeatCount() >= 12) { stopAll(); return true; }
+        if (e.getRepeatCount() == 0) {
+            long now = SystemClock.uptimeMillis();
+            volTimes[volIdx % 3] = now;
+            volIdx++;
+            if (volIdx >= 3 && now - volTimes[volIdx % 3] < 1500) { volIdx = 0; stopAll(); return true; }
+        }
+        return false;
     }
 
     private final Runnable longPress = () -> {

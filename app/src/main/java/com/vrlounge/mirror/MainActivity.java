@@ -1,6 +1,8 @@
 package com.vrlounge.mirror;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -44,10 +46,7 @@ public class MainActivity extends Activity {
             startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
             toast("Найди «VR ТВ — управление» (может быть в «Установленные приложения») и включи");
         }));
-        if (Build.VERSION.SDK_INT >= 33) {
-            col.addView(button("2. Разрешить уведомления", Color.rgb(59, 61, 107), v ->
-                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 3)));
-        }
+        col.addView(button("2. Разрешить камеру (для рук) и уведомления", Color.rgb(59, 61, 107), v -> askPerms()));
         col.addView(button("▶ Запустить VR-телевизор", Color.rgb(138, 92, 255), v -> start()));
         col.addView(button("■ Остановить", Color.rgb(110, 44, 60), v -> stopService(new Intent(this, MirrorService.class))));
 
@@ -56,7 +55,9 @@ public class MainActivity extends Activity {
                 "• Нажми «Запустить». Android спросит про запись экрана — выбери «Одно приложение» и нужное приложение (YouTube, игру…).\n" +
                 "• Вставь телефон в очки. Перед тобой будет висеть телевизор с этим приложением.\n" +
                 "• Крути головой. Кружок в центре — курсор.\n" +
-                "• Нажать в приложении: наведи курсор и нажми кнопку на очках (или тапни по экрану).\n" +
+                "• Руки: подними руку перед задней камерой. Щипок (большой + указательный) — нажать, щипок и веди — листать.\n" +
+                "• Без рук: наведи курсор взглядом и нажми кнопку на очках (или тапни по экрану).\n" +
+                "• ВЫХОД: коснись экрана двумя пальцами, или держи палец 3 секунды, или 3 раза нажми громкость вниз. Выключил экран — VR тоже выключится.\n" +
                 "• Кнопки под телевизором: Назад, Домой, Окна, листать ▲▼, Центр, размер −/+, Линзы, ↻ поворот, Выход. Они срабатывают, если задержать на них взгляд.\n" +
                 "• Долгое касание экрана — поставить телевизор перед собой.\n" +
                 "• Если выбрать «Весь экран», будет «зеркало в зеркале» — выбирай одно приложение.",
@@ -67,14 +68,23 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        String acc = TapService.instance != null ? "✓ Управление включено" : "✗ Управление выключено — шаг 1";
+        String acc = (TapService.instance != null ? "✓ Управление включено" : "✗ Управление выключено — шаг 1")
+                + "\n" + (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED ? "✓ Камера для рук разрешена" : "✗ Камера не разрешена — шаг 2");
         String os = "Android " + Build.VERSION.RELEASE + (Build.VERSION.SDK_INT >= 34
                 ? " — можно выбрать одно приложение ✓"
                 : " — старый Android: будет показан весь экран");
         status.setText(acc + "\n" + os);
     }
 
+    private void askPerms() {
+        if (Build.VERSION.SDK_INT >= 33)
+            requestPermissions(new String[]{Manifest.permission.CAMERA, "android.permission.POST_NOTIFICATIONS"}, 3);
+        else requestPermissions(new String[]{Manifest.permission.CAMERA}, 3);
+    }
+
     private void start() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
+            toast("Без камеры рук не будет — нажми шаг 2. Запускаю без рук");
         if (TapService.instance == null) {
             toast("Сначала шаг 1: включи «VR ТВ — управление»");
             startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
