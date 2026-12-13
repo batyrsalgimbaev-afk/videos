@@ -179,6 +179,25 @@ public class TapService extends AccessibilityService {
 
     void global(int action) { main.post(() -> performGlobalAction(action)); }
 
+    /** Bring the app list (our own screen, shown on the TV) back to the front. */
+    void showLauncher() {
+        main.post(() -> {
+            try {
+                startActivity(new Intent(this, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            } catch (Exception ignored) { }
+        });
+    }
+
+    /** Short message floating above the TV. */
+    void vrMessage(String text) {
+        main.post(() -> {
+            if (glView == null || renderer == null) return;
+            final VrRenderer r = renderer;
+            glView.queueEvent(() -> r.setMessage(text));
+        });
+    }
+
     private void gesture(float x1, float y1, float x2, float y2, long dur) {
         setTouchable(false);
         main.postDelayed(() -> {

@@ -104,6 +104,8 @@ public class VrRenderer implements GLSurfaceView.Renderer, SensorEventListener, 
     private boolean handActive = false, wasPinching = false, pressing = false;
     private float pressSX, pressSY;
     private long startedAt = 0;
+    private int msgTex = 0;
+    private long msgUntil = 0;
     private final float[] invView = new float[16];
 
     private final float[] proj = new float[16], view = new float[16], eyeView = new float[16], tmp = new float[16],
@@ -418,8 +420,16 @@ public class VrRenderer implements GLSurfaceView.Renderer, SensorEventListener, 
             drawQuad(pTex, true);
         }
 
-        // hint above the TV (first 15 s)
-        if (SystemClock.uptimeMillis() - startedAt < 15000) {
+        // message / hint above the TV
+        if (msgTex != 0 && SystemClock.uptimeMillis() < msgUntil) {
+            place(0, tvH / 2f + 0.16f, 0.01f, 2.0f, 0.14f);
+            GLES20.glUseProgram(pTex);
+            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(pTex, "mvp"), 1, false, mvp, 0);
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(pTex, "tint"), 1f);
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, msgTex);
+            GLES20.glUniform1i(GLES20.glGetUniformLocation(pTex, "tex"), 0);
+            drawQuad(pTex, true);
+        } else if (SystemClock.uptimeMillis() - startedAt < 15000) {
             place(0, tvH / 2f + 0.16f, 0.01f, 2.0f, 0.14f);
             GLES20.glUseProgram(pTex);
             GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(pTex, "mvp"), 1, false, mvp, 0);
@@ -654,7 +664,7 @@ public class VrRenderer implements GLSurfaceView.Renderer, SensorEventListener, 
         int blue = Color.rgb(31, 143, 255), dark = Color.rgb(40, 48, 94), teal = Color.rgb(15, 118, 110), red = Color.rgb(140, 40, 60), violet = Color.rgb(124, 58, 237);
         addBtn("◀ Назад", blue, () -> svc.global(AccessibilityService.GLOBAL_ACTION_BACK));
         addBtn("Домой", blue, () -> svc.global(AccessibilityService.GLOBAL_ACTION_HOME));
-        addBtn("Окна", blue, () -> svc.global(AccessibilityService.GLOBAL_ACTION_RECENTS));
+        addBtn("▦ Приложения", Color.rgb(219, 39, 119), svc::showLauncher);
         addBtn("▲ Листать", dark, () -> svc.swipe(swipeX(), dispH * 0.3f, swipeX(), dispH * 0.75f));
         addBtn("▼ Листать", dark, () -> svc.swipe(swipeX(), dispH * 0.75f, swipeX(), dispH * 0.3f));
         addBtn("◎ Центр", teal, this::recenter);
@@ -714,6 +724,12 @@ public class VrRenderer implements GLSurfaceView.Renderer, SensorEventListener, 
         bmp.recycle();
         flipped.recycle();
         return t[0];
+    }
+
+    void setMessage(String text) {
+        if (msgTex != 0) GLES20.glDeleteTextures(1, new int[]{msgTex}, 0);
+        msgTex = labelTextureWide(text, Color.rgb(110, 30, 60));
+        msgUntil = SystemClock.uptimeMillis() + 7000;
     }
 
     private int labelTextureWide(String label, int color) {
