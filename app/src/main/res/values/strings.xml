@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VR ТВ</string>
+    <string name="tap_label">VR ТВ — управление</string>
+    <string name="tap_desc">Показывает экран телефона в VR-очках как летающий телевизор и нажимает туда, куда ты смотришь. Ничего не читает и никуда не отправляет.</string>
+</resources>
