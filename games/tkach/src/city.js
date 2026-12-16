@@ -8,10 +8,10 @@ export const BOUNDS = { x0: -HALF - 40, x1: FAR_X0 + 40, z0: -HALF - 40, z1: HAL
 
 const PALETTE = [
   // [colour, style]  style 0 = glass curtain, 1 = punched windows, 2 = ribbon windows
-  [0x6f8fb3, 0], [0x4f8f95, 0], [0x3b4a63, 0], [0x8fa3b8, 0], [0x9a8a78, 0],
-  [0xb9b2a6, 1], [0xd1c2a4, 1], [0x8c4a3a, 1], [0x6e3d33, 1], [0xcbb79a, 1], [0xb5653f, 1],
-  [0xe0dcd3, 2], [0x8a9488, 2], [0xa9a39b, 2], [0x5f6670, 2], [0xc9c2b4, 2],
-];
+  [0x3f6fc0, 0], [0x3fb0b8, 0], [0x2c3f86, 0], [0x8fb8e0, 0], [0x5a4fb0, 0],
+  [0xc0453a, 1], [0x9a3448, 1], [0xf0dcb0, 1], [0xe8964f, 1], [0xd0607a, 1], [0xb85a3a, 1],
+  [0xf2c74e, 2], [0xe6e0f2, 2], [0x7a6ac8, 2], [0x50b8a0, 2], [0xf0a0a8, 2],
+]
 
 function hash2(x, z) {
   const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;

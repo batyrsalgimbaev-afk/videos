@@ -4,10 +4,10 @@ import * as THREE from 'three';
 export const PRESETS = {
   sunset: {
     name: 'Закат',
-    sunElev: 4.5, sunAzim: -8,
-    zenith: 0x23295e, mid: 0x7a4f93, horizon: 0xff8f5a, glow: 0xffb35c, ground: 0x2a1c2c,
-    sunCol: 0xffd9a8, sunInt: 4.2, sunLight: 0xffa060, amb: 0.3,
-    fogA: 0x7a6a9a, fogB: 0xf0956a, fogDen: 0.0012, cloud: 0.9, night: 0.2, exposure: 1.1,
+    sunElev: 5, sunAzim: -8,
+    zenith: 0x1c3a96, mid: 0x6a5ad8, horizon: 0xff7a9a, glow: 0xffb070, ground: 0x2a2050,
+    sunCol: 0xffe0b0, sunInt: 3.6, sunLight: 0xffa58a, amb: 0.75,
+    fogA: 0x7c74c8, fogB: 0xf090b0, fogDen: 0.0012, cloud: 1.0, night: 0.3, exposure: 1.05,
   },
   day: {
     name: 'День',
@@ -53,7 +53,7 @@ void main(){
   col = mix(col, uGround, smoothstep(0.0, -0.12, h));
   // sun / moon disc
   float disc = smoothstep(0.99955, 0.9998, sa);
-  col += uSunCol * (disc * 7.0 + pow(sa, 420.0) * 3.0 + pow(sa, 40.0) * 0.35);
+  col += uSunCol * (disc * 3.5 + pow(sa, 420.0) * 3.0 + pow(sa, 40.0) * 0.35);
   // stars
   if (uNight > 0.01 && h > 0.0) {
     vec2 sp = d.xz / (h + 0.3) * 220.0;

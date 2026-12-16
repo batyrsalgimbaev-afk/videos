@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { StylePass } from './post.js';
 import { Sky, PRESETS } from './sky.js';
 import { City, HALF } from './city.js';
 import { Hero } from './hero.js';
@@ -179,7 +180,7 @@ async function boot() {
   applyTOD('sunset');
 
   // ---------------------------------------------------------------- post
-  let composer = null, bloom = null;
+  let composer = null, bloom = null, stylePass = null;
   const setupQuality = () => {
     const q = resolveQ();
     const dpr = Math.min(devicePixelRatio || 1, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1);
@@ -193,17 +194,21 @@ async function boot() {
     const ms = q === 'high' ? 2048 : 1024;
     if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); sun.shadow.map?.dispose(); sun.shadow.map = null; }
     if (shChanged) scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => (m.needsUpdate = true)); } });
-    if (q !== 'low') {
-      if (!composer) {
-        composer = new EffectComposer(renderer);
-        composer.addPass(new RenderPass(scene, camera));
-        bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.45, 0.5, 0.92);
-        composer.addPass(bloom);
-        composer.addPass(new OutputPass());
-      }
-      composer.setPixelRatio(renderer.getPixelRatio());
-      composer.setSize(innerWidth, innerHeight);
-    } else if (composer) { composer.dispose(); composer = null; }
+    if (!composer) {
+      const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType });
+      rt.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight);
+      composer = new EffectComposer(renderer, rt);
+      composer.addPass(new RenderPass(scene, camera));
+      bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.4, 0.55, 0.9);
+      composer.addPass(bloom);
+      composer.addPass(new OutputPass());
+      stylePass = new StylePass(camera);
+      composer.addPass(stylePass);
+    }
+    bloom.enabled = q !== 'low';
+    stylePass.mat.uniforms.uKuw.value = q === 'high' || (q === 'medium' && !touch) ? 1 : 0;
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
     particles.setScale(innerHeight * renderer.getPixelRatio() * 0.9);
   };
@@ -260,7 +265,7 @@ async function boot() {
     if (sinceLook > 1100 && player.hSpeed > 7 && player.state !== 'ground' && player.state !== 'wall') {
       const vy = Math.atan2(-player.vel.x, -player.vel.z);
       cam.yaw = dampAngle(cam.yaw, vy, 0.8 + sp * 0.02, dt);
-      cam.pitch = damp(cam.pitch, clamp(0.18 - player.vel.y * 0.006, -0.3, 0.7), 1.2, dt);
+      cam.pitch = damp(cam.pitch, clamp(0.32 - player.vel.y * 0.006, -0.2, 0.85), 1.2, dt);
     }
     if (player.state === 'wall' && sinceLook > 600) {
       const climbing = player.vel.y > 2;
@@ -273,7 +278,7 @@ async function boot() {
     tgt.y += 0.75;
     cam.target.lerp(tgt, 1 - Math.exp(-dt * 22));
     if (cam.target.distanceTo(tgt) > 6) cam.target.copy(tgt);
-    const want = 4.8 + clamp((sp - 10) * 0.05, 0, 3.5) + (player.state === 'wall' ? 1.2 : 0);
+    const want = 5.2 + clamp((sp - 10) * 0.08, 0, 6) + (player.state === 'wall' ? 1.2 : 0);
     cam.dist = damp(cam.dist, want, 4, dt);
     // shoulder offset
     const right = _r.set(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
@@ -292,7 +297,7 @@ async function boot() {
       camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k;
     }
     camera.quaternion.setFromEuler(_e.set(-cam.pitch, cam.yaw, 0, 'YXZ'));
-    const fov = 68 + clamp((sp - 15) * 0.4, 0, 24);
+    const fov = 70 + clamp((sp - 15) * 0.45, 0, 28);
     cam.fov = damp(cam.fov, fov, 3, dt);
     camera.fov = cam.fov; camera.updateProjectionMatrix();
   };
@@ -418,7 +423,7 @@ async function boot() {
     // tutorial hints
     const h = hints[S.hintStep];
     const hintEl = $('hint');
-    if (player.noAnchorT > 0.6) { hintEl.innerHTML = 'Не за что зацепиться — паутине нужны здания рядом'; hintEl.style.opacity = 1; }
+    if (player.noAnchorT > 0.6) { hintEl.innerHTML = 'Отсюда паутине не за что зацепиться — сначала прыгни'; hintEl.style.opacity = 1; }
     else if (h && S.started) {
       S.hintT += 0.08;
       if (S.done[h[0]] > 0 && S.hintT > 2) { S.hintStep++; S.hintT = 0; }
@@ -496,7 +501,7 @@ async function boot() {
     if (inp.menu || input.pressedPause) { if (S.playing) pause(); }
     if (input.touch.btn.pause !== undefined && S.playing) { delete input.touch.btn.pause; pause(); }
     if (inp.tod) { const ks = Object.keys(PRESETS); applyTOD(ks[(ks.indexOf(S.tod) + 1) % ks.length]); toast(PRESETS[S.tod].name, '', 1.2); }
-    if (inp.mute) { audio.on = !audio.on; toast(audio.on ? 'Звук включён' : 'Звук выключен', '', 1); }
+    if (inp.mute) { audio.setOn(!audio.on); toast(audio.on ? 'Звук включён' : 'Звук выключен', '', 1); }
 
     if (S.playing) {
       // ---- actions
@@ -632,6 +637,12 @@ async function boot() {
       if (Math.abs(ns - S.dynScale) > 0.01) { S.dynScale = ns; renderer.setPixelRatio(S.baseDpr * ns); renderer.setSize(innerWidth, innerHeight, false); if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight); } }
     }
 
+    if (stylePass) {
+      const u = stylePass.mat.uniforms;
+      u.uSpeed.value = S.playing ? clamp((player.speed - 22) / 45, 0, 1) : 0;
+      u.uTime.value = time; u.uNight.value = shared.uNight.value;
+      stylePass.depth = composer.readBuffer.depthTexture;
+    }
     if (composer) composer.render(); else renderer.render(scene, camera);
   };
 

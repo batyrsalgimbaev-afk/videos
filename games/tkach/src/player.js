@@ -5,7 +5,7 @@ import { BOUNDS, WATER_X0, FAR_X0 } from './city.js';
 // Player physics. `pos` is the hip centre; feet are FEET below it.
 export const FEET = 0.98;
 const HW = 0.32, HEAD = 0.85; // collision half-width, head above hips
-const G = 30;
+const G = 25;
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _d = new THREE.Vector3();
 const _near = [];
@@ -139,8 +139,14 @@ export class Player {
     if (this.state === 'ground' && this.pos.y - FEET > 30) {
       // on a roof: step off first is handled by jump; still allow swinging if anchor exists
     }
-    const a = this.findAnchor(inp);
-    if (!a) { this.noAnchorT = 1.2; return false; }
+    let a = this.findAnchor(inp);
+    if (!a) {
+      // easy mode: no building in reach — the silk catches the sky ahead
+      if (this.pos.y - FEET < 2 && this.state === 'ground') { this.noAnchorT = 1.2; return false; }
+      const H = this._head;
+      const side = this.lastWebDir * -1;
+      a = { p: new THREE.Vector3(this.pos.x + H.x * 26 - H.z * side * 8, this.pos.y + 30, this.pos.z + H.z * 26 + H.x * side * 8), n: new THREE.Vector3(0, -1, 0), side, sky: true };
+    }
     this.anchor.copy(a.p);
     this.webSide = a.side > 0 ? 'L' : 'R';
     // pick hand on the anchor side relative to facing
@@ -232,7 +238,7 @@ export class Player {
       const g = dive ? G * 1.8 : G;
       v.y -= g * h;
       // air control
-      const ac = dive ? 4 : 11;
+      const ac = dive ? 5 : 16;
       v.x += inp.moveDir.x * inp.moveLen * ac * h;
       v.z += inp.moveDir.z * inp.moveLen * ac * h;
       if (dive) { // steer the dive towards the view direction a bit
@@ -241,7 +247,7 @@ export class Player {
         v.z = lerp(v.z, inp.camFwdFlat.z * hs, h * 0.8);
       }
       const sp = v.length();
-      const drag = (dive ? 0.0009 : 0.0022) * sp;
+      const drag = (dive ? 0.0008 : 0.0016) * sp;
       v.multiplyScalar(Math.max(0, 1 - drag * h));
       this.airT += h;
     } else if (st === 'swing') {
@@ -251,7 +257,7 @@ export class Player {
       _d.subVectors(this.pivot, p);
       const dist = _d.length();
       _d.divideScalar(dist);
-      _v.copy(inp.moveDir).multiplyScalar(inp.moveLen * 16);
+      _v.copy(inp.moveDir).multiplyScalar(inp.moveLen * 22);
       _v.addScaledVector(_d, -_v.dot(_d)); // tangential only
       v.addScaledVector(_v, h);
       // extra pull at the bottom of the swing feels great: add along velocity

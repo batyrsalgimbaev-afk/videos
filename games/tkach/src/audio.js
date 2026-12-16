@@ -1,3 +1,4 @@
+import { Music } from './music.js';
 // Procedural sound: wind by speed, silk "thwip", landings, pickups, drones.
 export class Audio {
   constructor() { this.ctx = null; this.on = true; }
@@ -29,6 +30,8 @@ export class Audio {
     amb.connect(af).connect(this.ambG).connect(this.master);
     amb.start();
     this._horn = 4;
+    this.music = new Music(ctx, this.master, this.noise);
+    this.music.start();
   }
   _noise(dur, f0, f1, q, gain, type = 'bandpass') {
     if (!this.ctx || !this.on) return;
@@ -59,8 +62,10 @@ export class Audio {
   hurt() { this._tone(220, 0.2, 0.15, 'sawtooth', 110); }
   flutter() { for (let i = 0; i < 6; i++) setTimeout(() => this._noise(0.12, 1800, 700, 1.5, 0.08), i * 45 + Math.random() * 30); }
   kick() { this._noise(0.15, 600, 120, 1, 0.5, 'lowpass'); }
+  setOn(v) { this.on = v; if (this.music) v ? this.music.start() : this.music.stop(); }
   update(dt, speed, height) {
     if (!this.ctx) return;
+    this.music?.setIntensity(Math.min(1, Math.max(0, (speed - 8) / 45)));
     const k = Math.min(1, Math.max(0, (speed - 6) / 60));
     this.windG.gain.setTargetAtTime(this.on ? k * k * 0.55 : 0, this.ctx.currentTime, 0.1);
     this.windF.frequency.setTargetAtTime(250 + k * 1400, this.ctx.currentTime, 0.1);
