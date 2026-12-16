@@ -620,18 +620,23 @@ export class City {
     const panelG = new THREE.BoxGeometry(14, 6, 0.4);
     const frameG = new THREE.BoxGeometry(0.4, 4, 0.4);
     const frameMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, metalness: 0.6, roughness: 0.5 });
-    for (const [x, y, z, along, k] of this.signs || []) {
-      const p = new THREE.Mesh(panelG, [frameMat, frameMat, frameMat, frameMat, this.signMats[k], this.signMats[k]]);
-      p.position.set(x, y + 7, z);
-      if (!along) p.rotation.y = Math.PI / 2;
-      p.castShadow = true;
-      scene.add(p);
-      for (const o of [-5, 5]) {
-        const f = new THREE.Mesh(frameG, frameMat);
-        f.position.set(x + (along ? o : 0), y + 2, z + (along ? 0 : o));
-        scene.add(f);
-      }
+    const signs = this.signs || [];
+    const legs = new THREE.InstancedMesh(frameG, frameMat, signs.length * 2);
+    const sm = new THREE.Matrix4(), sq = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), sp = new THREE.Vector3();
+    let li = 0;
+    for (let k = 0; k < this.signMats.length; k++) {
+      const list = signs.filter((g) => g[4] === k);
+      if (!list.length) continue;
+      const im = new THREE.InstancedMesh(panelG, [frameMat, frameMat, frameMat, frameMat, this.signMats[k], this.signMats[k]], list.length);
+      list.forEach(([x, y, z, along], i) => {
+        sq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), along ? 0 : Math.PI / 2);
+        sm.compose(sp.set(x, y + 7, z), sq, one); im.setMatrixAt(i, sm);
+        for (const o of [-5, 5]) { sm.makeTranslation(x + (along ? o : 0), y + 2, z + (along ? 0 : o)); legs.setMatrixAt(li++, sm); }
+      });
+      im.castShadow = true;
+      scene.add(im);
     }
+    scene.add(legs);
 
     // aviation warning lights
     const av = this.aviation || [];

@@ -18,7 +18,9 @@ export class Player {
     this.vel = new THREE.Vector3();
     this.state = 'air';
     this.facing = new THREE.Vector3(0, 0, 1);
-    this.anchor = new THREE.Vector3();
+    this.anchor = new THREE.Vector3(); // where the silk sticks (visual)
+    this.pivot = new THREE.Vector3(); // swing pivot used by the physics
+    this._head = new THREE.Vector3(0, 0, 1);
     this.ropeLen = 0;
     this.webSide = 'R';
     this.webT = 0;
@@ -100,6 +102,7 @@ export class Player {
     else if (hs > 4) head.copy(hv).divideScalar(hs);
     else head.copy(inp.camFwdFlat);
     if (hs > 6 && inp.moveLen > 0.2) head.lerp(hv.divideScalar(hs), 0.25).normalize();
+    this._head.copy(head);
     let best = null, bestScore = -1e9;
     const right = _v3.set(-head.z, 0, head.x); // perpendicular
     const elevs = [0.45, 0.75, 0.95, 1.15, 1.35];
@@ -146,10 +149,20 @@ export class Player {
     const sideDot = (a.p.x - this.pos.x) * rx + (a.p.z - this.pos.z) * rz;
     this.webSide = sideDot > 0 ? 'R' : 'L';
     this.lastWebDir = a.side;
-    let L = this.pos.distanceTo(this.anchor);
+    // Swing pivot: the real anchor's offset is turned partly toward the travel
+    // heading so the swing plane follows the hero's path (keeps the flow while
+    // the silk still visibly sticks to the building).
+    const H = this._head, P = this.pos;
+    const dx = a.p.x - P.x, dz = a.p.z - P.z;
+    const dh = Math.hypot(dx, dz);
+    const fwd = dx * H.x + dz * H.z;
+    const sx = dx - H.x * fwd, sz = dz - H.z * fwd;
+    const f2 = Math.max(fwd, dh * 0.7);
+    this.pivot.set(P.x + H.x * f2 + sx * 0.4, a.p.y, P.z + H.z * f2 + sz * 0.4);
+    let L = this.pos.distanceTo(this.pivot);
     // keep the bottom of the arc off the street
     const gy = Math.max(0, this.city.groundY(this.pos.x, this.pos.z));
-    const maxL = this.anchor.y - (gy + FEET + 1.2);
+    const maxL = this.pivot.y - (gy + FEET + 1.2);
     if (L > maxL) L = Math.max(4, maxL);
     this.ropeLen = L * 0.97;
     if (this.state === 'ground') { this.vel.y = Math.max(this.vel.y, 9); this.pos.y += 0.3; }
@@ -166,11 +179,12 @@ export class Player {
       const v = this.vel;
       const hs = Math.hypot(v.x, v.z);
       if (v.y > -6 && hs > 4) {
-        v.y += 4.5;
+        v.y += v.y > 14 ? 1 : 4.5;
         v.x += (v.x / hs) * 3.5; v.z += (v.z / hs) * 3.5;
       }
     }
     this.state = 'air';
+    this.airT = 0;
     this.webCooldown = 0.12;
     this.ev.onWebRelease?.(this);
   }
@@ -234,18 +248,18 @@ export class Player {
       this.webT += h;
       v.y -= G * h;
       // pumping / steering: tangential force along stick and towards the arc
-      _d.subVectors(this.anchor, p);
+      _d.subVectors(this.pivot, p);
       const dist = _d.length();
       _d.divideScalar(dist);
       _v.copy(inp.moveDir).multiplyScalar(inp.moveLen * 16);
       _v.addScaledVector(_d, -_v.dot(_d)); // tangential only
       v.addScaledVector(_v, h);
       // extra pull at the bottom of the swing feels great: add along velocity
-      const below = clamp((this.anchor.y - p.y) / Math.max(dist, 1), 0, 1);
+      const below = clamp((this.pivot.y - p.y) / Math.max(dist, 1), 0, 1);
       const sp = v.length();
-      if (sp > 1) v.addScaledVector(v, (below * 7 * h) / sp);
+      if (sp > 1 && sp < 70) v.addScaledVector(v, (below * 5 * h) / sp);
       // reel in slowly so arcs rise
-      this.ropeLen = Math.max(6, this.ropeLen - h * (3 + inp.moveLen * 2));
+      this.ropeLen = Math.max(6, this.ropeLen - h * (2 + inp.moveLen * 1.5));
       const drag = 0.0012 * sp;
       v.multiplyScalar(Math.max(0, 1 - drag * h));
       this.swingPhase = lerp(this.swingPhase, clamp(v.y / 20, -1, 1), h * 6);
@@ -305,18 +319,18 @@ export class Player {
 
     // rope constraint (inextensible web)
     if (this.state === 'swing') {
-      _d.subVectors(p, this.anchor);
+      _d.subVectors(p, this.pivot);
       const dist = _d.length();
       if (dist > this.ropeLen) {
         _d.divideScalar(dist);
-        p.copy(this.anchor).addScaledVector(_d, this.ropeLen);
+        p.copy(this.pivot).addScaledVector(_d, this.ropeLen);
         const vr = v.dot(_d);
         if (vr > 0) v.addScaledVector(_d, -vr);
       }
       // auto release when we swing past and above the anchor, or the web gets very short
-      const above = p.y > this.anchor.y - 2.5;
+      const above = p.y > this.pivot.y - 2.5;
       const hs = Math.hypot(v.x, v.z);
-      const past = ((p.x - this.anchor.x) * v.x + (p.z - this.anchor.z) * v.z) > 0;
+      const past = ((p.x - this.pivot.x) * v.x + (p.z - this.pivot.z) * v.z) > 0;
       if ((above && past) || this.webT > 4.5) {
         this.releaseWeb(true);
         if (inp.swing) this.webCooldown = 0.18;

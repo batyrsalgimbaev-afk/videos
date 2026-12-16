@@ -13,6 +13,7 @@ import { Traffic, Crowd } from './life.js';
 import { Drones } from './enemies.js';
 import { Spools, Race } from './items.js';
 import { Audio } from './audio.js';
+import { Birds } from './birds.js';
 import { Input } from './input.js';
 import { clamp, lerp, damp, dampAngle, basisQuat, UP, isTouch } from './util.js';
 
@@ -76,6 +77,7 @@ async function boot() {
   const webs = new Webs(scene);
   const drones = new Drones(scene, city, particles, physics, audio);
   const spools = new Spools(scene, city);
+  const birds = new Birds(scene, city);
 
   // spawn: a tall roof downtown with a view to the sunset over the bay
   const sunH = new THREE.Vector3(1, 0, Math.tan(THREE.MathUtils.degToRad(PRESETS.sunset.sunAzim))).normalize();
@@ -352,7 +354,7 @@ async function boot() {
     let rate = 10;
     const offT = _t.set(0, 0, 0);
     if (p.state === 'swing') {
-      up.subVectors(p.anchor, p.pos).normalize();
+      up.subVectors(p.pivot, p.pos).normalize().add(_v.subVectors(p.anchor, p.pos).normalize()).normalize();
       fwd.copy(v).addScaledVector(up, -v.dot(up));
       if (fwd.lengthSq() < 0.5) fwd.copy(p.facing);
       fwd.normalize();
@@ -580,6 +582,7 @@ async function boot() {
     });
     if (wave) toast('Новая волна шершней!', 'город снова в опасности', 2.5);
     traffic.update(dt);
+    birds.update(dt, player, () => audio.flutter?.());
     crowd.update(dt, camera.position, player);
     spools.update(dt, player.pos, (p) => {
       audio.pickup(); addStyle(100); S.score += 100;
@@ -632,7 +635,7 @@ async function boot() {
     if (composer) composer.render(); else renderer.render(scene, camera);
   };
 
-  window.TKACH = { player, cam, S, drones, city, physics, race, spools, applyTOD };
+  window.TKACH = { player, cam, S, drones, city, physics, race, spools, applyTOD, renderer, scene, birds };
   // warm up shaders, then let the player in
   setLoad('Готовим шейдеры…'); await tick();
   orientHero(1); hero.animate(0.016, player); hero.updateScarf(0.016, player.vel);

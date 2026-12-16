@@ -57,6 +57,7 @@ export class Audio {
   zap() { this._tone(900, 0.25, 0.06, 'sawtooth', 200); }
   boom() { this._noise(0.9, 1200, 60, 0.5, 0.9, 'lowpass'); this._tone(60, 0.7, 0.5, 'sine', 30); }
   hurt() { this._tone(220, 0.2, 0.15, 'sawtooth', 110); }
+  flutter() { for (let i = 0; i < 6; i++) setTimeout(() => this._noise(0.12, 1800, 700, 1.5, 0.08), i * 45 + Math.random() * 30); }
   kick() { this._noise(0.15, 600, 120, 1, 0.5, 'lowpass'); }
   update(dt, speed, height) {
     if (!this.ctx) return;

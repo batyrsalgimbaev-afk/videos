@@ -133,10 +133,10 @@ export class Crowd {
         ph: r() * 6.28, h: r.range(0.9, 1.08), cheer: 0, yaw: 0, x: 0, z: 0, flee: 0,
       });
     }
-    const torso = new THREE.CapsuleGeometry(0.2, 0.42, 4, 8).translate(0, 0, 0);
-    const head = new THREE.SphereGeometry(0.13, 10, 8);
-    const leg = new THREE.CapsuleGeometry(0.085, 0.7, 4, 6).translate(0, -0.42, 0);
-    const arm = new THREE.CapsuleGeometry(0.06, 0.52, 4, 6).translate(0, -0.32, 0);
+    const torso = new THREE.CapsuleGeometry(0.2, 0.42, 2, 7);
+    const head = new THREE.SphereGeometry(0.13, 8, 6);
+    const leg = new THREE.CapsuleGeometry(0.085, 0.7, 2, 5).translate(0, -0.42, 0);
+    const arm = new THREE.CapsuleGeometry(0.06, 0.52, 2, 5).translate(0, -0.32, 0);
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
     this.parts = {
       torso: new THREE.InstancedMesh(torso, mat, n), head: new THREE.InstancedMesh(head, mat, n),
@@ -151,7 +151,7 @@ export class Crowd {
       this.parts.head.setColorAt(i, c.set(skin));
       this.parts.legL.setColorAt(i, c.set(bot)); this.parts.legR.setColorAt(i, c.set(bot));
     });
-    for (const k in this.parts) { const m = this.parts[k]; m.castShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
+    for (const k in this.parts) { const m = this.parts[k]; m.castShadow = k === 'torso'; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._q2 = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3();
     this._e = new THREE.Euler();
   }

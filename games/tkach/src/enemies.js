@@ -1,40 +1,38 @@
 import * as THREE from 'three';
 import { rng, clamp } from './util.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // «Шершни» — hostile patrol drones. They hover, track the hero and fire slow
 // plasma bolts. Kick them with a web-strike, hit them at speed, or throw crates.
 
-function droneModel() {
-  const g = new THREE.Group();
-  const shell = new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.35, metalness: 0.7 });
-  const stripe = new THREE.MeshStandardMaterial({ color: 0xf0b000, roughness: 0.5, metalness: 0.2 });
-  const eye = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2a1a, emissiveIntensity: 3 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 14), shell);
-  body.scale.set(1, 0.55, 1.2);
-  g.add(body);
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.07, 6, 24), stripe);
-  band.rotation.x = Math.PI / 2; band.scale.set(1, 1.2, 1);
-  g.add(band);
-  const e = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), eye);
-  e.position.set(0, -0.05, 0.85);
-  g.add(e);
-  const rotors = [];
+let _droneGeo = null;
+function droneGeos() {
+  if (_droneGeo) return _droneGeo;
+  const shellG = [], stripeG = [], rotorG = [];
+  const body = new THREE.SphereGeometry(0.75, 20, 14); body.scale(1, 0.55, 1.2); shellG.push(body);
+  const band = new THREE.TorusGeometry(0.76, 0.07, 6, 24); band.rotateX(Math.PI / 2); band.scale(1, 1, 1.2); stripeG.push(band);
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 1.1), shell);
-    arm.position.set(Math.sin(a) * 0.7, 0.1, Math.cos(a) * 0.7);
-    arm.rotation.y = a;
-    g.add(arm);
-    const rot = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.03, 16), new THREE.MeshBasicMaterial({ color: 0x999999, transparent: true, opacity: 0.35, depthWrite: false }));
-    rot.position.set(Math.sin(a) * 1.2, 0.2, Math.cos(a) * 1.2);
-    g.add(rot);
-    rotors.push(rot);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.2, 8), stripe);
-    hub.position.copy(rot.position).y -= 0.08;
-    g.add(hub);
+    const arm = new THREE.BoxGeometry(0.12, 0.08, 1.1); arm.rotateY(a); arm.translate(Math.sin(a) * 0.7, 0.1, Math.cos(a) * 0.7); shellG.push(arm);
+    const rot = new THREE.CylinderGeometry(0.5, 0.5, 0.03, 16); rot.translate(Math.sin(a) * 1.2, 0.2, Math.cos(a) * 1.2); rotorG.push(rot);
+    const hub = new THREE.CylinderGeometry(0.1, 0.12, 0.2, 8); hub.translate(Math.sin(a) * 1.2, 0.12, Math.cos(a) * 1.2); stripeG.push(hub);
   }
-  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  return { g, rotors, eyeMat: eye };
+  const eye = new THREE.SphereGeometry(0.22, 12, 10); eye.translate(0, -0.05, 0.85);
+  _droneGeo = { shell: mergeGeometries(shellG.map((g) => g.toNonIndexed())), stripe: mergeGeometries(stripeG.map((g) => g.toNonIndexed())), rotor: mergeGeometries(rotorG.map((g) => g.toNonIndexed())), eye };
+  return _droneGeo;
+}
+const _shell = new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.35, metalness: 0.7 });
+const _stripe = new THREE.MeshStandardMaterial({ color: 0xf0b000, roughness: 0.5, metalness: 0.2 });
+const _rotor = new THREE.MeshBasicMaterial({ color: 0x999999, transparent: true, opacity: 0.3, depthWrite: false });
+
+function droneModel() {
+  const G = droneGeos();
+  const g = new THREE.Group();
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2a1a, emissiveIntensity: 3 });
+  const a = new THREE.Mesh(G.shell, _shell), b = new THREE.Mesh(G.stripe, _stripe), e = new THREE.Mesh(G.eye, eyeMat), r = new THREE.Mesh(G.rotor, _rotor);
+  a.castShadow = b.castShadow = true;
+  g.add(a, b, e, r);
+  return { g, rotors: [], rotor: r, eyeMat };
 }
 
 export class Drones {
@@ -83,7 +81,7 @@ export class Drones {
     const pp = player.pos;
     for (const d of this.list) {
       if (!d.alive) continue;
-      for (const rt of d.rotors) rt.rotation.y += dt * 40;
+      d.rotor.material.opacity = 0.22 + Math.random() * 0.12;
       const toP = _v.subVectors(pp, d.pos);
       const dist = toP.length();
       d.alert = dist < 75 ? Math.min(1, d.alert + dt) : Math.max(0, d.alert - dt * 0.3);
