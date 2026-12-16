@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Ткач — паутина над городом</title>
+<meta name="claude:search" content="Браузерная 3D-игра про оригинального героя-паутинщика Ткача: полёт на паутине над огромным городом на закате, бег по стенам, рывки, бои с дронами-шершнями, сбор золотых катушек и гонка по кольцам. Работает на ПК (клавиатура, мышь, геймпад) и на телефоне (сенсорные кнопки). Похоже на игры в жанре супергеройского open-world с физикой раскачивания на паутине.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--amber:#ff8a2a;--cyan:#39e6ff;--ink:#f6f2ff;--deep:#140f24}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#120c1e;color:var(--ink);font:16px/1.45 Manrope,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{display:block}
+#c{position:fixed;inset:0;width:100%;height:100%}
+#fxc{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(10,4,20,.55) 100%)}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#hud.on{display:block}
+.tl{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));display:grid;gap:6px}
+.chip{display:flex;align-items:center;gap:8px;background:rgba(18,12,32,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:6px 12px;font-weight:700;font-size:15px}
+.chip b{font-family:'Russo One',sans-serif;font-weight:400;font-size:17px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.tr{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));text-align:right}
+.spd{font-family:'Russo One',sans-serif;font-size:44px;line-height:1;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.spd small{font-size:15px;opacity:.75;margin-left:4px}
+.alt{font-weight:700;opacity:.85;font-size:14px;margin-top:4px}
+#radar{position:absolute;right:max(16px,env(safe-area-inset-right));top:110px;width:132px;height:132px;border-radius:50%;background:rgba(18,12,32,.5);border:1px solid rgba(255,255,255,.15)}
+.bl{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:min(260px,40vw)}
+.hp{height:10px;border-radius:6px;background:rgba(255,255,255,.15);overflow:hidden}
+.hp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--amber),#ffd36a);transition:width .2s}
+.score{font-family:'Russo One',sans-serif;font-size:22px;margin-bottom:6px}
+#style{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);text-align:center;font-family:'Russo One',sans-serif;font-size:26px;color:#ffd36a;text-shadow:0 2px 14px rgba(255,120,30,.6);opacity:0;transition:opacity .25s}
+#style small{display:block;font-family:Manrope,sans-serif;font-weight:800;font-size:14px;color:#fff;opacity:.85}
+#toast{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%);font-family:'Russo One',sans-serif;font-size:clamp(24px,5vw,44px);text-align:center;text-shadow:0 3px 20px rgba(0,0,0,.6);opacity:0;transition:opacity .3s;white-space:nowrap}
+#toast small{display:block;font-family:Manrope,sans-serif;font-size:16px;font-weight:700;opacity:.9}
+#hint{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(18,12,32,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:12px;padding:8px 16px;font-weight:700;font-size:15px;opacity:0;transition:opacity .4s;max-width:80vw;text-align:center}
+#hint kbd{display:inline-block;background:rgba(255,255,255,.16);border-radius:6px;padding:1px 7px;font:800 13px Manrope,sans-serif;margin:0 2px}
+#cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.7)}
+.mk{position:absolute;width:34px;height:34px;margin:-17px;border:2px solid var(--cyan);border-radius:50%;display:none;box-shadow:0 0 12px rgba(57,230,255,.6)}
+.mk.s{border-color:#ff4a3a;border-radius:6px;transform:rotate(45deg);box-shadow:0 0 12px rgba(255,74,58,.7)}
+.mk span{position:absolute;left:50%;top:100%;transform:translate(-50%,4px);font:800 11px Manrope,sans-serif;white-space:nowrap;color:#fff;text-shadow:0 1px 4px #000}
+.mk.s span{transform:translate(-50%,4px) rotate(-45deg)}
+#race{position:absolute;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);font-family:'Russo One',sans-serif;font-size:30px;display:none;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+#hurt{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px rgba(255,40,20,.8);opacity:0;transition:opacity .15s}
+#menuBtn{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));pointer-events:auto;display:none}
+/* touch */
+#touch{position:fixed;inset:0;display:none}
+#touch.on{display:block}
+#stick{position:absolute;width:120px;height:120px;margin:-60px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);display:none;pointer-events:none}
+#stick.on{display:block}
+#stick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.35)}
+.tb{position:absolute;width:74px;height:74px;border-radius:50%;display:grid;place-items:center;font:800 12px Manrope,sans-serif;color:#fff;background:rgba(18,12,32,.45);border:2px solid rgba(255,255,255,.25);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);text-align:center;line-height:1.1}
+.tb.on{background:rgba(255,138,42,.55);border-color:var(--amber)}
+.tb.big{width:96px;height:96px;font-size:14px;border-color:rgba(57,230,255,.6)}
+.tb.big.on{background:rgba(57,230,255,.45)}
+/* menu */
+#menu{position:fixed;inset:0;display:grid;align-content:center;padding:24px max(24px,env(safe-area-inset-left));background:linear-gradient(90deg,rgba(16,8,30,.88) 0%,rgba(16,8,30,.55) 42%,rgba(16,8,30,0) 70%);overflow:auto}
+#menu.hide{display:none}
+.mw{max-width:520px}
+h1{font-family:'Russo One',sans-serif;font-weight:400;font-size:clamp(64px,14vw,128px);line-height:.92;margin:0;letter-spacing:.02em;background:linear-gradient(180deg,#fff 0%,#ffd8a8 55%,var(--amber) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 24px rgba(255,120,40,.35))}
+.sub{font-size:19px;font-weight:700;margin:8px 0 22px;opacity:.92}
+.lore{font-size:15px;opacity:.8;margin:0 0 22px;max-width:44ch}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;align-items:center}
+.row label{font-weight:800;font-size:13px;opacity:.75;width:100%}
+button{font:800 16px Manrope,sans-serif;color:var(--ink);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer}
+button:hover{background:rgba(255,255,255,.18)}
+button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+button.sel{background:rgba(255,138,42,.3);border-color:var(--amber)}
+#play{font-family:'Russo One',sans-serif;font-weight:400;font-size:26px;padding:14px 40px;background:linear-gradient(180deg,#ffa04a,#ff6a1a);border:0;color:#2a0f00;box-shadow:0 10px 30px rgba(255,110,30,.45);margin:4px 0 22px}
+#play:disabled{opacity:.6;cursor:wait}
+.ctl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;opacity:.85}
+.ctl kbd{font:800 12px Manrope,sans-serif;background:rgba(255,255,255,.14);border-radius:6px;padding:2px 7px;white-space:nowrap;justify-self:start}
+#load{font-weight:700;opacity:.8;margin-bottom:10px;font-size:14px}
+@media (max-width:700px){#menu{background:linear-gradient(180deg,rgba(16,8,30,.85),rgba(16,8,30,.55) 60%,rgba(16,8,30,.2))}.spd{font-size:34px}#radar{width:100px;height:100px;top:92px}}
+body.touch #hint{bottom:auto;top:36%}
+body.touch #style{bottom:auto;top:30%}
+body.touch .chip{font-size:12px;padding:4px 9px}body.touch .chip b{font-size:14px}
+@media (prefers-reduced-motion:reduce){#toast,#style,#hint{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<canvas id="fxc"></canvas>
+<div class="vig"></div>
+<div id="hurt"></div>
+<div id="hud">
+  <div class="tl">
+    <div class="chip"><span class="dot" style="background:#ffc04a"></span>Катушки <b id="hSpools">0/0</b></div>
+    <div class="chip"><span class="dot" style="background:#ff4a3a"></span>Шершни <b id="hDrones">0</b></div>
+    <div class="chip"><span class="dot" style="background:#39e6ff"></span>Гонка <b id="hRace">—</b></div>
+  </div>
+  <div class="tr"><div class="spd"><span id="hSpd">0</span><small>км/ч</small></div><div class="alt" id="hAlt">0 м</div></div>
+  <canvas id="radar" width="264" height="264"></canvas>
+  <div class="bl"><div class="score" id="hScore">0</div><div class="hp"><i id="hHp"></i></div></div>
+  <div id="cross"></div>
+  <div class="mk" id="mkZip"><span>рывок</span></div>
+  <div class="mk s" id="mkStrike"><span>удар</span></div>
+  <div id="style"></div>
+  <div id="toast"></div>
+  <div id="race"></div>
+  <div id="hint"></div>
+</div>
+<div id="touch">
+  <div id="stick"><i></i></div>
+  <div class="tb big" data-btn="web" style="right:max(110px,calc(env(safe-area-inset-right) + 104px));bottom:max(36px,env(safe-area-inset-bottom))">ПАУТИНА</div>
+  <div class="tb" data-btn="jump" style="right:max(18px,env(safe-area-inset-right));bottom:max(30px,env(safe-area-inset-bottom))">ПРЫЖОК</div>
+  <div class="tb" data-btn="zip" style="right:max(18px,env(safe-area-inset-right));bottom:max(116px,calc(env(safe-area-inset-bottom) + 100px))">РЫВОК</div>
+  <div class="tb" data-btn="strike" style="right:max(110px,calc(env(safe-area-inset-right) + 104px));bottom:max(146px,calc(env(safe-area-inset-bottom) + 130px))">УДАР</div>
+  <div class="tb" data-btn="dive" style="right:max(18px,env(safe-area-inset-right));bottom:max(202px,calc(env(safe-area-inset-bottom) + 186px))">ПИКЕ</div>
+  <div class="tb" data-btn="pause" style="left:max(16px,env(safe-area-inset-left));width:50px;height:50px;bottom:max(64px,calc(env(safe-area-inset-bottom) + 50px))">II</div>
+</div>
+<div id="menu">
+  <div class="mw">
+    <h1>ТКАЧ</h1>
+    <div class="sub">Паутина над городом</div>
+    <p class="lore">Днём он чинит ткацкие станки на старой фабрике у залива. Ночью — сплетает из светящейся нити дороги между крышами. Город шепчет его имя: Ткач.</p>
+    <div id="load">Строим город…</div>
+    <button id="play" disabled>Играть</button>
+    <div class="row"><label>Время суток</label><button data-tod="sunset" class="sel">Закат</button><button data-tod="day">День</button><button data-tod="night">Ночь</button></div>
+    <div class="row"><label>Графика</label><button data-q="auto" class="sel">Авто</button><button data-q="high">Высокая</button><button data-q="medium">Средняя</button><button data-q="low">Низкая</button></div>
+    <div class="ctl" id="ctlPC">
+      <kbd>WASD</kbd><span>бег, управление в полёте</span>
+      <kbd>Мышь</kbd><span>камера (клик — захват мыши)</span>
+      <kbd>ЛКМ / Shift</kbd><span>держать — паутина, отпустить — бросок вперёд</span>
+      <kbd>Пробел</kbd><span>прыжок; на паутине — прыжок-сальто</span>
+      <kbd>E / ПКМ</kbd><span>рывок к точке в прицеле</span>
+      <kbd>F</kbd><span>удар по дрону или бросок ящика паутиной</span>
+      <kbd>C / Ctrl</kbd><span>пике — разгон вниз</span>
+      <kbd>T · M · Esc</kbd><span>время суток · звук · пауза</span>
+    </div>
+    <div class="ctl" id="ctlTouch" style="display:none">
+      <kbd>Левая часть</kbd><span>джойстик движения</span>
+      <kbd>Правая часть</kbd><span>веди пальцем — камера</span>
+      <kbd>ПАУТИНА</kbd><span>держать — раскачка, отпустить — бросок</span>
+      <kbd>ПРЫЖОК</kbd><span>прыжок, на паутине — сальто</span>
+      <kbd>РЫВОК · УДАР · ПИКЕ</kbd><span>к точке · по дрону · разгон</span>
+    </div>
+  </div>
+</div>
+<script>/*GAME*/</script>
+</body>
+</html>
