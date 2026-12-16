@@ -64,13 +64,17 @@ export class Hero {
     this.root.add(this.model);
     const suitTex = suitTexture();
     suitTex.repeat.set(2, 2);
+    const ramp = (() => {
+      const d = new Uint8Array([70, 70, 70, 255, 150, 150, 150, 255, 255, 255, 255, 255]);
+      const t = new THREE.DataTexture(d, 3, 1); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
+    })();
     this.mats = {
-      suit: new THREE.MeshStandardMaterial({ color: 0xffffff, map: suitTex, roughness: 0.55, metalness: 0.05 }),
-      dark: new THREE.MeshStandardMaterial({ color: 0x12141f, roughness: 0.45, metalness: 0.2 }),
-      amber: new THREE.MeshStandardMaterial({ color: 0xff7a1f, roughness: 0.45, emissive: 0x401000, emissiveIntensity: 0.4 }),
+      suit: new THREE.MeshToonMaterial({ color: 0xffffff, map: suitTex, gradientMap: ramp }),
+      dark: new THREE.MeshToonMaterial({ color: 0x1a1d2e, gradientMap: ramp }),
+      amber: new THREE.MeshToonMaterial({ color: 0xff7a1f, gradientMap: ramp, emissive: 0x501400, emissiveIntensity: 0.5 }),
       glow: new THREE.MeshStandardMaterial({ color: 0x0a2a33, emissive: 0x39e6ff, emissiveIntensity: 2.2 }),
-      lens: new THREE.MeshStandardMaterial({ color: 0xeaf6ff, emissive: 0xbfefff, emissiveIntensity: 0.9, roughness: 0.15 }),
-      scarf: new THREE.MeshStandardMaterial({ color: 0xff7a1f, roughness: 0.75, side: THREE.DoubleSide, emissive: 0x3a0e00, emissiveIntensity: 0.5 }),
+      lens: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 1.45, 1.5) }),
+      scarf: new THREE.MeshToonMaterial({ color: 0xff7a1f, gradientMap: ramp, side: THREE.DoubleSide, emissive: 0x3a0e00, emissiveIntensity: 0.5 }),
     };
     const M = this.mats;
     const mesh = (geo, mat, parent, pos, rot, scale) => {
@@ -156,6 +160,15 @@ export class Hero {
       j['sh' + k] = sh; j['el' + k] = el; j['hand' + k] = hand; j['hip' + k] = hp; j['kn' + k] = kn; j['an' + k] = an;
     };
     limbs(1); limbs(-1);
+    // comic ink outline: inverted hulls behind every body part
+    const inkMat = new THREE.MeshBasicMaterial({ color: 0x120a24, side: THREE.BackSide });
+    const outlined = [];
+    this.model.traverse((o) => { if (o.isMesh && o.material !== M.glow && o.material !== M.lens && !o.geometry.type.startsWith('Plane') && o.geometry.type !== 'ExtrudeGeometry' && o.geometry.type !== 'TorusGeometry') outlined.push(o); });
+    for (const o of outlined) {
+      const h = new THREE.Mesh(o.geometry, inkMat);
+      h.position.copy(o.position); h.rotation.copy(o.rotation); h.scale.copy(o.scale).multiplyScalar(1.09);
+      o.parent.add(h);
+    }
 
     this.jointNames = Object.keys(j);
     this.cur = {};

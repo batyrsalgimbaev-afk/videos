@@ -199,11 +199,12 @@ async function boot() {
       rt.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight);
       composer = new EffectComposer(renderer, rt);
       composer.addPass(new RenderPass(scene, camera));
-      bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.4, 0.55, 0.9);
+      bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.3, 0.12, 0.98);
       composer.addPass(bloom);
       composer.addPass(new OutputPass());
       stylePass = new StylePass(camera);
       composer.addPass(stylePass);
+      window.__post = { bloom, stylePass };
     }
     bloom.enabled = q !== 'low';
     stylePass.mat.uniforms.uKuw.value = q === 'high' || (q === 'medium' && !touch) ? 1 : 0;

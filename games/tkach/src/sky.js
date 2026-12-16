@@ -52,8 +52,8 @@ void main(){
   col += uGlow * pow(sa, 2.0) * 0.12 * (1.0 - uNight);
   col = mix(col, uGround, smoothstep(0.0, -0.12, h));
   // sun / moon disc
-  float disc = smoothstep(0.99955, 0.9998, sa);
-  col += uSunCol * (disc * 3.5 + pow(sa, 420.0) * 1.2 + pow(sa, 40.0) * 0.18);
+  float disc = smoothstep(0.9993, 0.99945, sa);
+  col += uSunCol * (disc * 0.55 + pow(sa, 420.0) * 0.12 + pow(sa, 40.0) * 0.05);
   // stars
   if (uNight > 0.01 && h > 0.0) {
     vec2 sp = d.xz / (h + 0.3) * 220.0;

@@ -36,8 +36,9 @@ canvas{display:block}
 #toast small{display:block;font-family:Manrope,sans-serif;font-size:16px;font-weight:700;opacity:.9}
 #hint{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(18,12,32,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:12px;padding:8px 16px;font-weight:700;font-size:15px;opacity:0;transition:opacity .4s;max-width:80vw;text-align:center}
 #hint kbd{display:inline-block;background:rgba(255,255,255,.16);border-radius:6px;padding:1px 7px;font:800 13px Manrope,sans-serif;margin:0 2px}
-#cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.7)}
-.mk{position:absolute;width:34px;height:34px;margin:-17px;border:2px solid var(--cyan);border-radius:50%;display:none;box-shadow:0 0 12px rgba(57,230,255,.6)}
+#cross{display:none}
+.mk{position:absolute;width:14px;height:14px;margin:-7px;border:2px solid rgba(57,230,255,.8);transform:rotate(45deg);display:none}
+.mk span{display:none}
 .mk.s{border-color:#ff4a3a;border-radius:6px;transform:rotate(45deg);box-shadow:0 0 12px rgba(255,74,58,.7)}
 .mk span{position:absolute;left:50%;top:100%;transform:translate(-50%,4px);font:800 11px Manrope,sans-serif;white-space:nowrap;color:#fff;text-shadow:0 1px 4px #000}
 .mk.s span{transform:translate(-50%,4px) rotate(-45deg)}

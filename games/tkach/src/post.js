@@ -11,7 +11,7 @@ uniform vec2 uRes; uniform float uSpeed, uTime, uKuw, uNear, uFar, uInk, uNight;
 varying vec2 vUv;
 float lin(vec2 uv){ float d = texture2D(tDepth, uv).x; return -perspectiveDepthToViewZ(d, uNear, uFar); }
 vec3 kuwahara(vec2 uv){
-  vec2 px = 1.0 / uRes * 1.4;
+  vec2 px = 1.0 / uRes * 1.8;
   vec3 m[4]; vec3 s[4];
   for (int k = 0; k < 4; k++) { m[k] = vec3(0.0); s[k] = vec3(0.0); }
   for (int j = 0; j <= 2; j++) for (int i = 0; i <= 2; i++) {
@@ -50,12 +50,12 @@ void main(){
   col.b = mix(col.b, texture2D(tDiffuse, uv - dc * ca).b, 0.6);
   // ink outlines from depth discontinuities
   if (uInk > 0.0) {
-    vec2 px = 1.0 / uRes;
+    vec2 px = 1.6 / uRes;
     float d0 = lin(uv);
     float dl = lin(uv - vec2(px.x, 0.0)), dr = lin(uv + vec2(px.x, 0.0));
     float du = lin(uv + vec2(0.0, px.y)), dd = lin(uv - vec2(0.0, px.y));
     float e = (abs(dl + dr - 2.0 * d0) + abs(du + dd - 2.0 * d0)) / max(d0, 1.0);
-    float ink = smoothstep(0.04, 0.14, e) * (1.0 - smoothstep(250.0, 900.0, d0));
+    float ink = smoothstep(0.03, 0.1, e) * (1.0 - smoothstep(250.0, 900.0, d0));
     col = mix(col, col * vec3(0.18, 0.12, 0.32), ink * uInk);
   }
   // grade: saturation, split toning
@@ -68,14 +68,10 @@ void main(){
   col = max(col, vec3(0.0));
   // soft lift of blacks into violet, like printed ink on paper
   col = col * 0.94 + vec3(0.035, 0.025, 0.07);
-  // halftone in the shadows
-  vec2 g = gl_FragCoord.xy / 4.0;
-  vec2 gr = mat2(0.707, -0.707, 0.707, 0.707) * g;
-  float dots = smoothstep(0.32, 0.18, length(fract(gr) - 0.5));
-  col *= 1.0 - dots * 0.12 * (1.0 - smoothstep(0.05, 0.35, l));
-  // grain + vignette
-  col += (hash(gl_FragCoord.xy + uTime) - 0.5) * 0.025;
-  col *= 1.0 - smoothstep(0.55, 1.15, r) * 0.35;
+  // cel bands: pull colours toward a few flat tones, like a painted frame
+  float lq = floor(l * 5.0 + 0.5) / 5.0;
+  col *= mix(1.0, lq / max(l, 0.02), 0.28);
+  col += (hash(gl_FragCoord.xy + uTime) - 0.5) * 0.015;
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -94,7 +90,7 @@ export class StylePass extends Pass {
     });
     this.quad = new FullScreenQuad(this.mat);
     this.depth = null;
-    this.ink = 0.55;
+    this.ink = 0.8;
   }
   setSize(w, h) { this.mat.uniforms.uRes.value.set(w, h); }
   render(renderer, writeBuffer, readBuffer) {

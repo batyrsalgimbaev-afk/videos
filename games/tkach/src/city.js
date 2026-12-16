@@ -26,16 +26,17 @@ export function makeBuildingMaterial(shared) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec3 aColor; attribute vec2 aParams;
-        varying vec3 vWPos; varying vec3 vWNrm; varying vec3 vBCol; varying vec2 vBPar;`)
+        varying vec3 vWPos; varying vec3 vWNrm; varying vec3 vBCol; varying vec2 vBPar; varying float vTop;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 bwp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
         vWPos = bwp.xyz;
         vWNrm = mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal;
-        vBCol = aColor; vBPar = aParams;`);
+        vBCol = aColor; vBPar = aParams;
+        vTop = (modelMatrix * instanceMatrix * vec4(0.0, 1.0, 0.0, 1.0)).y;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform float uNight; uniform float uTime;
-        varying vec3 vWPos; varying vec3 vWNrm; varying vec3 vBCol; varying vec2 vBPar;
+        varying vec3 vWPos; varying vec3 vWNrm; varying vec3 vBCol; varying vec2 vBPar; varying float vTop;
         float bh(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 bN = normalize(vWNrm);
@@ -110,6 +111,16 @@ export function makeBuildingMaterial(shared) {
           vec3 nearE = room * (lit > 0.5 ? lcol : vec3(0.85, 0.9, 1.0)) * roomLight;
           vec3 farE = lcol * lc * (0.1 + 0.75 * uNight) * 0.8;
           bEmit = w * mix(farE, nearE * (bStyle < 0.5 ? 0.45 : 1.0), near);
+          // painted trims: light window frames on masonry, cornice band at the top
+          if (bStyle > 0.5 && bStyle < 1.5) {
+            float tx = smoothstep(m.x - 0.08 - fw.x, m.x - 0.08, f.x) * smoothstep(m.x - 0.08 - fw.x, m.x - 0.08, 1.0 - f.x);
+            float ty = smoothstep(m.y - 0.07 - fw.y, m.y - 0.07, f.y) * smoothstep(m.y - 0.07 - fw.y, m.y - 0.07, 1.0 - f.y);
+            float trim = tx * ty * (1.0 - w) * (1.0 - far);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.88, 0.82), trim);
+          }
+          float corn = smoothstep(1.6, 1.4, vTop - vWPos.y) - smoothstep(0.5, 0.3, vTop - vWPos.y) * 0.4;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.86, 0.8) * 0.9, clamp(corn, 0.0, 1.0) * 0.85);
+          bEmit *= 1.0 - clamp(corn, 0.0, 1.0);
           float fl = mix(bh(vec2(id.y, bSeed)), 0.5, far);
           diffuseColor.rgb *= 0.85 + 0.3 * fl;
           bGlass = w;
@@ -121,7 +132,7 @@ export function makeBuildingMaterial(shared) {
           diffuseColor.rgb = vec3(0.34, 0.33, 0.32) * (0.85 + n);
           bRough = 0.95;
         }
-        diffuseColor.rgb *= mix(0.4, 1.0, smoothstep(0.0, 24.0, vWPos.y));`)
+        diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 24.0, vWPos.y)) * mix(1.0, 1.12, smoothstep(0.0, 160.0, vWPos.y));`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = bRough;`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
@@ -506,7 +517,7 @@ export class City {
     const wn = makeWaterNormal();
     wn.repeat.set(500, 500);
     this.waterTex = wn;
-    const wmat = new THREE.MeshStandardMaterial({ color: 0x163246, roughness: 0.12, metalness: 0.25, normalMap: wn, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.25 });
+    const wmat = new THREE.MeshStandardMaterial({ color: 0x163246, roughness: 0.42, metalness: 0.1, normalMap: wn, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.25 });
     wmat.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = shared.uTime;
       sh.fragmentShader = sh.fragmentShader
