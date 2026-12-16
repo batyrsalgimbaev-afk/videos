@@ -1,0 +1,48 @@
+name: Monkey Chase APK
+
+on:
+  push:
+    branches: [monkey]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+      - name: Download libraries into the app (works offline)
+        run: |
+          set -e
+          L=app/src/main/assets/web/lib
+          mkdir -p $L/wasm
+          curl -fsSL -o $L/three.module.js https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js
+          V=https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14
+          curl -fsSL -o $L/vision_bundle.js $V/vision_bundle.mjs
+          for f in vision_wasm_internal.js vision_wasm_internal.wasm vision_wasm_nosimd_internal.js vision_wasm_nosimd_internal.wasm; do
+            curl -fsSL -o $L/wasm/$f $V/wasm/$f
+          done
+          curl -fsSL -o $L/hand_landmarker.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+          ls -la $L $L/wasm
+      - name: Build APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Publish APK to branch monkey-apk
+        run: |
+          mkdir out
+          cp app/build/outputs/apk/debug/app-debug.apk out/Monkey-Chase.apk
+          cd out
+          git init -q -b monkey-apk
+          git config user.name "build-bot"
+          git config user.email "build-bot@users.noreply.github.com"
+          git add Monkey-Chase.apk
+          git commit -qm "Monkey Chase APK ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" monkey-apk
