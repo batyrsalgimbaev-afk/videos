@@ -325,12 +325,14 @@ async function startTracking(){
     const st=camStream.getVideoTracks()[0].getSettings?camStream.getVideoTracks()[0].getSettings():{}; HS.cam='✓ '+(st.width||'?')+'×'+(st.height||'?'); setStat();
   }catch(e){ HS.cam='✗ нет доступа ('+(e.name||e)+')'; setStat(); return; }
   try{
-    if(!lm){ HS.eng='загрузка…'; setStat();
+    if(!lm){ HS.eng='загрузка…'; setStat(); try{ window.Android&&window.Android.setFlag('trackInit',true); }catch(e){}
       const V=await import('./lib/vision_bundle.js'); const fs=await V.FilesetResolver.forVisionTasks(new URL('./lib/wasm',location.href).href);
       const o=d=>({baseOptions:{modelAssetPath:new URL('./lib/hand_landmarker.task',location.href).href,delegate:d},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:0.5,minHandPresenceConfidence:0.5,minTrackingConfidence:0.5});
-      try{ lm=await V.HandLandmarker.createFromOptions(fs,o('GPU')); HS.eng='✓ видеокарта'; }catch(e){ lm=await V.HandLandmarker.createFromOptions(fs,o('CPU')); HS.eng='✓ процессор'; }
+      if(S.cpuHands){ lm=await V.HandLandmarker.createFromOptions(fs,o('CPU')); HS.eng='✓ процессор'; }
+      else { try{ lm=await V.HandLandmarker.createFromOptions(fs,o('GPU')); HS.eng='✓ видеокарта'; }catch(e){ lm=await V.HandLandmarker.createFromOptions(fs,o('CPU')); HS.eng='✓ процессор'; } }
+      try{ window.Android&&window.Android.setFlag('trackInit',false); }catch(e){}
     }
-  }catch(e){ HS.eng='✗ '+(e.message||e); setStat(); return; }
+  }catch(e){ HS.eng='✗ '+(e.message||e); setStat(); try{ window.Android&&window.Android.setFlag('trackInit',false); }catch(_){} return; }
   tracking=true; setStat();
   clearInterval(handTimer); handTimer=setInterval(()=>{
     if(!tracking||document.hidden||video.readyState<2) return; const now=performance.now();
@@ -619,7 +621,14 @@ $('#play').onclick=()=>startGame(false,false);
 $('#playFlat').onclick=()=>startGame(true,false);
 $('#calib').onclick=()=>startGame(false,true);
 
-buildWorld(); mergeStatic(); applyQuality(); setStat();
+const AN=window.Android||{};
+let crashNote='';
+try{ crashNote=AN.lastCrash?AN.lastCrash():''; }catch(e){}
+try{ if(AN.getFlag&&AN.getFlag('trackInit')){ S.cpuHands=true; save(); AN.setFlag('trackInit',false); crashNote+=(crashNote?'\n':'')+'Трекинг рук переключён в безопасный режим (процессор).'; } }catch(e){}
+try{ if(AN.getFlag&&AN.getFlag('lowMem')){ if(S.q==='pretty'){ S.q='balance'; save(); $('#sQ').value=S.q; } AN.setFlag('lowMem',false); } }catch(e){}
+try{ buildWorld(); mergeStatic(); }catch(e){ crashNote+='\nОшибка мира: '+e.message; }
+applyQuality(); setStat();
+if(crashNote) $('#stat').textContent='⚠️ '+crashNote+'\n\n'+$('#stat').textContent;
 }
 </script>
 </body>

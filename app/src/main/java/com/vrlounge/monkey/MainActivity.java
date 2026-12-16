@@ -2,7 +2,12 @@ package com.vrlounge.monkey;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.webkit.RenderProcessGoneDetail;
+import android.widget.Toast;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -51,10 +56,23 @@ public class MainActivity extends Activity implements SensorEventListener {
         requestHighRefresh();
         hideBars();
         sm = (SensorManager) getSystemService(SENSOR_SERVICE);
+        prefs = getSharedPreferences("mc", MODE_PRIVATE);
+        final Thread.UncaughtExceptionHandler def = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((th, ex) -> {
+            try { StringWriter sw = new StringWriter(); ex.printStackTrace(new PrintWriter(sw)); prefs.edit().putString("crash", "Java: " + sw.toString().substring(0, Math.min(600, sw.toString().length()))).commit(); } catch (Throwable ignored) { }
+            if (def != null) def.uncaughtException(th, ex);
+        });
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, 1);
+        }
+        setupWebView();
+    }
 
+    private SharedPreferences prefs;
+
+    private void setupWebView() {
+        if (wv != null) { try { ((android.view.ViewGroup) wv.getParent()).removeView(wv); wv.destroy(); } catch (Throwable ignored) { } }
         wv = new WebView(this);
-        wv.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-        wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         wv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings s = wv.getSettings();
         s.setJavaScriptEnabled(true);
@@ -66,6 +84,18 @@ public class MainActivity extends Activity implements SensorEventListener {
         wv.addJavascriptInterface(new Bridge(), "Android");
 
         wv.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                // The game's renderer died (usually out of memory). Don't let it take the whole app down: reload it.
+                boolean duringHands = prefs.getBoolean("trackInit", false);
+                prefs.edit().putString("crash", "Игра перезапущена: графика упала" + (detail.didCrash() ? " (сбой)" : " (мало памяти)")
+                        + (duringHands ? " во время запуска трекинга рук" : "")).putBoolean("lowMem", true).apply();
+                if (wv == view) { wv = null; }
+                try { ((android.view.ViewGroup) view.getParent()).removeView(view); view.destroy(); } catch (Throwable ignored) { }
+                runOnUiThread(() -> { Toast.makeText(MainActivity.this, "Игра перезапускается…", Toast.LENGTH_SHORT).show(); setupWebView(); });
+                return true;
+            }
+
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
@@ -93,10 +123,6 @@ public class MainActivity extends Activity implements SensorEventListener {
             }
         });
         setContentView(wv);
-
-        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.CAMERA}, 1);
-        }
         wv.loadUrl("https://" + HOST + "/assets/web/index.html");
     }
 
@@ -226,6 +252,16 @@ public class MainActivity extends Activity implements SensorEventListener {
 
         @JavascriptInterface
         public float refresh() { return refresh; }
+
+        /** Why the game closed last time (empty if it didn't). Clears it. */
+        @JavascriptInterface
+        public String lastCrash() { String c = prefs.getString("crash", ""); prefs.edit().remove("crash").apply(); return c; }
+
+        @JavascriptInterface
+        public void setFlag(String key, boolean v) { prefs.edit().putBoolean(key, v).commit(); }
+
+        @JavascriptInterface
+        public boolean getFlag(String key) { return prefs.getBoolean(key, false); }
 
         @JavascriptInterface
         public void setVolTurn(boolean on) { volTurn = on; }
