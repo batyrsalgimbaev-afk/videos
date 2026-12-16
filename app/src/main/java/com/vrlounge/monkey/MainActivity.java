@@ -3,10 +3,17 @@ package com.vrlounge.monkey;
 import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.view.Display;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -23,17 +30,32 @@ import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
 
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements SensorEventListener {
     private static final String HOST = "appassets.androidplatform.net";
     private WebView wv;
+    private SensorManager sm;
+
+    // latest head pose from the gyro-fused rotation vector (device -> world) and raw gyro rates
+    private final Object lock = new Object();
+    private final float[] quat = new float[4];      // w, x, y, z
+    private final float[] gyro = new float[3];
+    private final float[] tmpQ = new float[4];
+    private long quatTs = 0;
+    private volatile boolean volTurn = false;
+    private float refresh = 60f;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        requestHighRefresh();
         hideBars();
+        sm = (SensorManager) getSystemService(SENSOR_SERVICE);
 
         wv = new WebView(this);
+        wv.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        wv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings s = wv.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -78,6 +100,48 @@ public class MainActivity extends Activity {
         wv.loadUrl("https://" + HOST + "/assets/web/index.html");
     }
 
+    /** Ask the screen for its fastest mode (120 Hz on Samsung A56). */
+    @SuppressWarnings("deprecation")
+    private void requestHighRefresh() {
+        try {
+            Display d = getWindowManager().getDefaultDisplay();
+            Display.Mode cur = d.getMode(), best = cur;
+            for (Display.Mode m : d.getSupportedModes()) {
+                if (m.getPhysicalWidth() == cur.getPhysicalWidth() && m.getPhysicalHeight() == cur.getPhysicalHeight()
+                        && m.getRefreshRate() > best.getRefreshRate()) best = m;
+            }
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.preferredDisplayModeId = best.getModeId();
+            lp.preferredRefreshRate = best.getRefreshRate();
+            getWindow().setAttributes(lp);
+            refresh = best.getRefreshRate();
+        } catch (Exception ignored) { }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        requestHighRefresh();
+        Sensor rot = sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
+        if (rot == null) rot = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        if (rot != null) sm.registerListener(this, rot, SensorManager.SENSOR_DELAY_FASTEST);
+        Sensor gy = sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
+        if (gy != null) sm.registerListener(this, gy, SensorManager.SENSOR_DELAY_FASTEST);
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent e) {
+        int t = e.sensor.getType();
+        if (t == Sensor.TYPE_GYROSCOPE) {
+            synchronized (lock) { gyro[0] = e.values[0]; gyro[1] = e.values[1]; gyro[2] = e.values[2]; }
+        } else {
+            SensorManager.getQuaternionFromVector(tmpQ, e.values);
+            synchronized (lock) { System.arraycopy(tmpQ, 0, quat, 0, 4); quatTs = e.timestamp; }
+        }
+    }
+
+    @Override public void onAccuracyChanged(Sensor sensor, int accuracy) { }
+
     @Override
     public void onRequestPermissionsResult(int req, String[] p, int[] r) {
         super.onRequestPermissionsResult(req, p, r);
@@ -112,7 +176,24 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        try { sm.unregisterListener(this); } catch (Exception ignored) { }
         if (wv != null) wv.evaluateJavascript("window.onAppPause && window.onAppPause()", null);
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (volTurn && (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            if (event.getRepeatCount() == 0 && wv != null)
+                wv.evaluateJavascript("window.onVolKey && window.onVolKey(" + (keyCode == KeyEvent.KEYCODE_VOLUME_UP ? 1 : -1) + ")", null);
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    public boolean onKeyUp(int keyCode, KeyEvent event) {
+        if (volTurn && (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) return true;
+        return super.onKeyUp(keyCode, event);
     }
 
     @SuppressWarnings("deprecation")
@@ -132,5 +213,21 @@ public class MainActivity extends Activity {
                 if (v != null) v.vibrate(VibrationEffect.createOneShot(Math.max(1, Math.min(ms, 400)), VibrationEffect.DEFAULT_AMPLITUDE));
             } catch (Exception ignored) { }
         }
+
+        /** "w,x,y,z,gx,gy,gz,ageMs" — fresh head pose every frame, straight from the sensor. */
+        @JavascriptInterface
+        public String pose() {
+            synchronized (lock) {
+                if (quatTs == 0) return "";
+                double age = (SystemClock.elapsedRealtimeNanos() - quatTs) / 1e6;
+                return quat[0] + "," + quat[1] + "," + quat[2] + "," + quat[3] + "," + gyro[0] + "," + gyro[1] + "," + gyro[2] + "," + age;
+            }
+        }
+
+        @JavascriptInterface
+        public float refresh() { return refresh; }
+
+        @JavascriptInterface
+        public void setVolTurn(boolean on) { volTurn = on; }
     }
 }

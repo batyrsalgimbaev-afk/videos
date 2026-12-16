@@ -57,7 +57,16 @@ details summary{font-weight:700;padding:4px 0}
       <input type="range" id="sDrop" min="0" max="0.45" step="0.01">
       <div class="row"><label for="sJump">Сила толчка</label><span id="vJump"></span></div>
       <input type="range" id="sJump" min="0.8" max="1.9" step="0.05">
+      <div class="row"><label for="sAssist">Помощь касания земли</label><span id="vAssist"></span></div>
+      <input type="range" id="sAssist" min="0" max="0.16" step="0.01">
       <button class="btn small alt" id="calib">🎯 Калибровка рук (в очках)</button>
+    </div>
+    <div class="card"><b>Удобство</b>
+      <div class="row"><label for="sPred">Упреждение поворота головы</label><span id="vPred"></span></div>
+      <input type="range" id="sPred" min="0" max="40" step="1">
+      <div class="row"><label for="cVig">Затемнять края при быстром беге</label><input type="checkbox" id="cVig" style="width:26px;height:26px"></div>
+      <div class="row"><label for="cFps">Показывать FPS</label><input type="checkbox" id="cFps" style="width:26px;height:26px"></div>
+      <div class="row"><label for="cVol">Поворот на 45° кнопками громкости</label><input type="checkbox" id="cVol" style="width:26px;height:26px"></div>
     </div>
     <div class="card"><details><summary>Линзы: VR Box 2.0 + Samsung A56</summary>
       <div class="row"><label for="sIpd">Между линзами</label><span id="vIpd"></span></div><input type="range" id="sIpd" min="50" max="76" step="0.5">
@@ -70,7 +79,7 @@ details summary{font-weight:700;padding:4px 0}
       <div class="row"><label for="sSw">Ширина экрана</label><span id="vSw"></span></div><input type="range" id="sSw" min="120" max="175" step="0.5">
       <button class="btn small alt" id="lensReset">↺ Вернуть VR Box 2.0 + A56</button>
     </details></div>
-    <div class="card"><div class="row" style="margin:0"><label for="sQ">Качество</label><select id="sQ"><option value="fast">⚡ FPS</option><option value="balance">⚖️ Баланс</option><option value="pretty">✨ Графика</option></select></div></div>
+    <div class="card"><div class="row" style="margin:0"><label for="sQ">Качество</label><select id="sQ"><option value="fast">⚡ Максимум FPS</option><option value="balance">⚖️ Баланс (лучший)</option><option value="pretty">✨ Максимум графики</option></select></div></div>
     <p class="sub" style="font-size:13px">В игре: «Назад» или два пальца на экран — меню. Долгое касание — смотреть прямо. Если рук не видно: тап по экрану — прыжок туда, куда смотришь.</p>
   </div>
 </div></div>
@@ -84,7 +93,7 @@ import * as THREE from 'three';
 const $=s=>document.querySelector(s);
 const store={get(k,d){try{const v=localStorage.getItem('mc_'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('mc_'+k,JSON.stringify(v));}catch(e){}}};
 const LENS={ipd:64,s2l:42,tray:37,k1:0.08,k2:0.05,fov:45,dx:0,sw:154.4,bezel:3};
-const S=Object.assign({mode:'infect',bots:5,botSp:1,arm:1.7,drop:0.12,jump:1.25,q:'balance',calY:0,calP:0,camFov:66},LENS,store.get('s',{}));
+const S=Object.assign({mode:'infect',bots:5,botSp:1,arm:1.7,drop:0.12,jump:1.25,q:'balance',calY:0,calP:0,camFov:66,assist:0.06,pred:20,vig:true,showFps:true,volTurn:false},LENS,store.get('s',{}));
 const save=()=>store.set('s',S);
 const vib=ms=>{ try{ if(window.Android) window.Android.vibrate(ms|0); else if(navigator.vibrate) navigator.vibrate(ms); }catch(e){} };
 const V3=THREE.Vector3;
@@ -98,21 +107,25 @@ bind('Fov','fov',x=>x+'°'); bind('Dx','dx',x=>(x>0?'+':'')+x+' мм'); bind('Sw
 $('#lensReset').onclick=()=>{ Object.assign(S,LENS); save(); ['Ipd','S2l','Tray','K1','K2','Fov','Dx','Sw'].forEach(id=>{ const k={Ipd:'ipd',S2l:'s2l',Tray:'tray',K1:'k1',K2:'k2',Fov:'fov',Dx:'dx',Sw:'sw'}[id]; $('#s'+id).value=S[k]; $('#s'+id).oninput(); }); };
 function paintMode(){ document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode)); }
 document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{ S.mode=b.dataset.m; save(); paintMode(); }); paintMode();
+bind('Assist','assist',x=>Math.round(x*100)+' см'); bind('Pred','pred',x=>x+' мс');
+const chk=(id,key,fn)=>{ const el=$('#'+id); el.checked=!!S[key]; el.onchange=()=>{ S[key]=el.checked; save(); fn&&fn(); }; };
+chk('cVig','vig'); chk('cFps','showFps'); chk('cVol','volTurn',()=>{ try{ window.Android&&window.Android.setVolTurn(!!S.volTurn&&state!=='menu'); }catch(e){} });
 $('#sQ').value=S.q; $('#sQ').onchange=e=>{ S.q=e.target.value; save(); applyQuality(); };
 
 /* ================= renderer ================= */
 const canvas=$('#c');
-const QUAL={fast:{pr:0.85,shadow:false,grass:250},balance:{pr:1.3,shadow:false,grass:600},pretty:{pr:1.9,shadow:true,grass:1200}};
+const QUAL={fast:{pr:1.0,min:0.7,msaa:0,shadow:false,grass:300},balance:{pr:1.5,min:1.05,msaa:4,shadow:false,grass:800},pretty:{pr:2.2,min:1.5,msaa:4,shadow:true,grass:1500}};
 if(!QUAL[S.q]) S.q='balance';
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false});
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate=false;
 const scene=new THREE.Scene();
 scene.fog=new THREE.Fog(0xa8d8e8,20,75);
 const head=new THREE.Object3D(); scene.add(head);
 const camL=new THREE.PerspectiveCamera(90,1,0.03,200), camR=camL.clone(), camM=new THREE.PerspectiveCamera(75,1,0.03,200);
 head.add(camL,camR,camM);
-const mkRT=()=>new THREE.WebGLRenderTarget(16,16,{samples:S.q==='fast'?0:4,stencilBuffer:false});
+const mkRT=()=>new THREE.WebGLRenderTarget(16,16,{samples:QUAL[S.q].msaa,stencilBuffer:false});
 let rtL=mkRT(), rtR=mkRT();
 const postMat=new THREE.ShaderMaterial({
   uniforms:{tL:{value:rtL.texture},tR:{value:rtR.texture},res:{value:new THREE.Vector2(1,1)},lcL:{value:new THREE.Vector2()},lcR:{value:new THREE.Vector2()},ppm:{value:10},s2l:{value:42},k1:{value:0.08},k2:{value:0.05},tanF:{value:1}},
@@ -180,7 +193,19 @@ function buildWorld(){
   // logs
   [[-3,-9,0],[7,12,1],[-11,2,1]].forEach(([x,z,rot])=>{ const l=4; const m=shadowify(new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,l,9),MAT.dark)); m.position.set(x,0.45,z); m.rotation.z=Math.PI/2; if(rot) m.rotation.y=Math.PI/2; world.add(m);
     if(rot) COL.boxes.push({x0:x-0.45,y0:0,z0:z-l/2,x1:x+0.45,y1:0.9,z1:z+l/2}); else COL.boxes.push({x0:x-l/2,y0:0,z0:z-0.45,x1:x+l/2,y1:0.9,z1:z+0.45}); });
-  buildGrass();
+}
+function mergeGeos(parts){ // parts: [{g, m:Matrix4|null, c:Color}]
+  let total=0; const gs=parts.map(p=>{ const g=p.g.index?p.g.toNonIndexed():p.g.clone(); if(p.m) g.applyMatrix4(p.m); if(!g.attributes.normal) g.computeVertexNormals(); total+=g.attributes.position.count; return {g,c:p.c}; });
+  const pos=new Float32Array(total*3), nor=new Float32Array(total*3), col=new Float32Array(total*3); let off=0;
+  gs.forEach(({g,c})=>{ const n=g.attributes.position.count; pos.set(g.attributes.position.array,off*3); nor.set(g.attributes.normal.array,off*3); for(let i=0;i<n;i++){ col[(off+i)*3]=c.r; col[(off+i)*3+1]=c.g; col[(off+i)*3+2]=c.b; } off+=n; g.dispose(); });
+  const mg=new THREE.BufferGeometry(); mg.setAttribute('position',new THREE.BufferAttribute(pos,3)); mg.setAttribute('normal',new THREE.BufferAttribute(nor,3)); mg.setAttribute('color',new THREE.BufferAttribute(col,3)); mg.computeBoundingSphere(); return mg; }
+function mergeStatic(){
+  world.updateMatrixWorld(true);
+  const groups=new Map(), old=[];
+  world.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh) return; const k=o.material.uuid; if(!groups.has(k)) groups.set(k,{mat:o.material,parts:[]});
+    const t=0.86+Math.random()*0.24; groups.get(k).parts.push({g:o.geometry,m:o.matrixWorld.clone(),c:new THREE.Color(t,t,t)}); old.push(o); });
+  old.forEach(o=>o.parent.remove(o));
+  for(const {mat,parts} of groups.values()){ mat.vertexColors=true; mat.needsUpdate=true; const m=new THREE.Mesh(mergeGeos(parts),mat); m.castShadow=m.receiveShadow=true; m.matrixAutoUpdate=false; world.add(m); parts.forEach(p=>p.g.dispose()); }
 }
 let grassMesh=null;
 function buildGrass(){
@@ -222,25 +247,26 @@ function collide(p,r){
 /* ================= monkeys ================= */
 const FUR=[0x5a3a22,0x3a2a1e,0x7a5030,0x2e2e2e,0x6b4a3a,0x8a6a4a,0x40302a,0x553322,0x704030];
 const LAVA=new THREE.Color(0xff5a1a);
+const SPH=new THREE.SphereGeometry(1,12,10), ARMG=new THREE.CylinderGeometry(0.075,0.09,0.75,8);
+const mtx=(x,y,z,sx=1,sy=1,sz=1)=>new THREE.Matrix4().compose(new V3(x,y,z),new THREE.Quaternion(),new V3(sx,sy,sz));
 function makeMonkey(col){
   const g=new THREE.Group();
-  const fur=M(col), face=M(0xd9a77d), dark=M(0x111111,{flat:false}), white=M(0xffffff,{flat:false});
-  const sph=(r,mat,x,y,z,sx=1,sy=1,sz=1)=>{ const m=shadowify(new THREE.Mesh(new THREE.SphereGeometry(r,12,10),mat)); m.position.set(x,y,z); m.scale.set(sx,sy,sz); g.add(m); return m; };
-  sph(0.38,fur,0,0,0,1,1.1,0.95); sph(0.27,face,0,-0.02,0.17,1,1.1,0.7);
-  const hd=new THREE.Group(); hd.position.set(0,0.5,0); g.add(hd);
-  const add=(r,mat,x,y,z,sx=1,sy=1,sz=1)=>{ const m=shadowify(new THREE.Mesh(new THREE.SphereGeometry(r,12,10),mat)); m.position.set(x,y,z); m.scale.set(sx,sy,sz); hd.add(m); return m; };
-  add(0.27,fur,0,0,0); add(0.2,face,0,-0.04,0.15,1,0.85,0.65); add(0.085,fur,-0.25,0.03,0); add(0.085,fur,0.25,0.03,0);
-  add(0.055,white,-0.08,0.06,0.23); add(0.055,white,0.08,0.06,0.23); add(0.028,dark,-0.08,0.06,0.275); add(0.028,dark,0.08,0.06,0.275);
-  const arms=[-1,1].map(sd=>{ const piv=new THREE.Group(); piv.position.set(sd*0.33,0.22,0); g.add(piv);
-    const a=shadowify(new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.09,0.75,8),fur)); a.position.y=-0.37; piv.add(a);
-    const hnd=shadowify(new THREE.Mesh(new THREE.SphereGeometry(0.11,10,8),face)); hnd.position.y=-0.76; piv.add(hnd); return piv; });
+  const fur=new THREE.Color(col), face=new THREE.Color(0xd9a77d), dark=new THREE.Color(0x111111), white=new THREE.Color(0xffffff);
+  const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.85,flatShading:true});
+  const hy=0.5, P=(c,x,y,z,sx,sy=sx,sz=sx)=>({g:SPH,c,m:mtx(x,y,z,sx,sy,sz)});
+  const body=shadowify(new THREE.Mesh(mergeGeos([P(fur,0,0,0,0.38,0.418,0.361),P(face,0,-0.02,0.17,0.27,0.297,0.19),
+    P(fur,0,hy,0,0.27),P(face,0,hy-0.04,0.15,0.2,0.17,0.13),P(fur,-0.25,hy+0.03,0,0.085),P(fur,0.25,hy+0.03,0,0.085),
+    P(white,-0.08,hy+0.06,0.23,0.055),P(white,0.08,hy+0.06,0.23,0.055),P(dark,-0.08,hy+0.06,0.275,0.028),P(dark,0.08,hy+0.06,0.275,0.028)]),mat));
+  g.add(body);
+  const armGeo=mergeGeos([{g:ARMG,c:fur,m:mtx(0,-0.37,0)},{g:SPH,c:face,m:mtx(0,-0.76,0,0.11)}]);
+  const arms=[-1,1].map(sd=>{ const piv=new THREE.Group(); piv.position.set(sd*0.33,0.22,0); g.add(piv); piv.add(shadowify(new THREE.Mesh(armGeo,mat))); return piv; });
   const shadow=new THREE.Mesh(new THREE.CircleGeometry(0.45,16),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.25,depthWrite:false}));
   shadow.rotation.x=-Math.PI/2; scene.add(shadow);
-  return {g,fur,base:new THREE.Color(col),arms,shadow};
+  return {g,fur:mat,base:white,arms,shadow};
 }
 
 /* ================= player ================= */
-const P={head:new V3(0,1.1,8), vel:new V3(), it:false, hist:[], wasStuck:false, ground:false, lastJump:0};
+const P={head:new V3(0,1.1,8), vel:new V3(), it:false, hist:[...Array(8)].map(()=>({p:new V3(),t:0})), hi:0, hn:0, wasStuck:false, ground:false, lastJump:0};
 const HR=0.075, BODY_R=0.32, BODY_DROP=0.45;
 const hands=[0,1].map(i=>({i, seen:0, vis:false, pts:[...Array(21)].map(()=>new V3()), tgt:[...Array(21)].map(()=>new V3()), palm:new V3(), raw:new V3(),
   target:new V3(), pos:new V3(), stuck:false, anchor:new V3(), pinchD:1, filt:null, slap:0}));
@@ -260,13 +286,24 @@ const zee=new V3(0,0,1), eul=new THREE.Euler(), q0=new THREE.Quaternion(), q1=ne
 const rawQ=new THREE.Quaternion(), yawOff=new THREE.Quaternion(), up=new V3(0,1,0);
 let dragYaw=0, dragPitch=0, needCenter=true;
 const scrAngle=()=>(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(window.orientation||0);
+const NATIVE=!!(window.Android&&window.Android.pose);
+const qC=new THREE.Quaternion().setFromAxisAngle(new V3(1,0,0),-Math.PI/2), qCi=qC.clone().invert(), qe=new THREE.Quaternion(), dq=new THREE.Quaternion(), _ax=new V3();
+let turnYaw=0;
+function nativePose(){ const str=window.Android.pose(); if(!str) return false; const a=str.split(',');
+  qe.set(+a[1],+a[2],+a[3],+a[0]);
+  const wx=+a[4], wy=+a[5], wz=+a[6], wl=Math.hypot(wx,wy,wz), dt=Math.min(0.06,(+a[7])/1000+S.pred/1000);
+  if(wl>1e-4&&dt>0){ dq.setFromAxisAngle(_ax.set(wx/wl,wy/wl,wz/wl),wl*dt); qe.multiply(dq); }
+  rawQ.copy(qC).multiply(qe).multiply(qCi).multiply(q1).multiply(q0.setFromAxisAngle(zee,-THREE.MathUtils.degToRad(scrAngle())));
+  return true; }
 function updateHead(){
-  if(gotOri&&devOri){ const d=THREE.MathUtils.degToRad;
-    eul.set(d(devOri.beta||0),d(devOri.alpha||0),-d(devOri.gamma||0),'YXZ'); rawQ.setFromEuler(eul); rawQ.multiply(q1); rawQ.multiply(q0.setFromAxisAngle(zee,-d(scrAngle())));
-    if(needCenter){ recenter(); needCenter=false; }
-    head.quaternion.setFromAxisAngle(up,dragYaw).multiply(yawOff).multiply(rawQ);
-  } else head.quaternion.setFromEuler(eul.set(dragPitch,dragYaw,0,'YXZ'));
+  let ok=false;
+  if(NATIVE){ try{ ok=nativePose(); if(ok) gotOri=true; }catch(e){} }
+  if(!ok&&gotOri&&devOri){ const d=THREE.MathUtils.degToRad;
+    eul.set(d(devOri.beta||0),d(devOri.alpha||0),-d(devOri.gamma||0),'YXZ'); rawQ.setFromEuler(eul); rawQ.multiply(q1); rawQ.multiply(q0.setFromAxisAngle(zee,-d(scrAngle()))); ok=true; }
+  if(ok){ if(needCenter){ recenter(); needCenter=false; } head.quaternion.setFromAxisAngle(up,dragYaw+turnYaw).multiply(yawOff).multiply(rawQ); }
+  else head.quaternion.setFromEuler(eul.set(dragPitch,dragYaw+turnYaw,0,'YXZ'));
 }
+window.onVolKey=dir=>{ if(state==='menu') return; turnYaw-=dir*Math.PI/4; vib(15); };
 function recenter(){ if(!gotOri){ dragYaw=0; dragPitch=0; return; } const f=new V3(0,0,-1).applyQuaternion(rawQ); yawOff.setFromAxisAngle(up,-Math.atan2(-f.x,-f.z)); dragYaw=0; }
 
 /* ================= hand tracking ================= */
@@ -329,9 +366,13 @@ function onHands(r,ts){
 const _q=new V3();
 function updateHandTargets(dt,now){
   const k=1-Math.exp(-dt*28);
-  hands.forEach(h=>{ h.vis=tracking&&now-h.seen<300; if(!h.vis) return;
+  hands.forEach(h=>{ const alive=tracking&&now-h.seen<300;
+    if(!alive){ h.vis=h.stuck&&tracking&&now-h.seen<550; return; }   // keep a push going through a short tracking dropout
+    h.vis=true;
     for(let j=0;j<21;j++) h.pts[j].lerp(h.tgt[j],k);
     h.palm.copy(h.pts[0]).add(h.pts[5]).add(h.pts[9]).add(h.pts[17]).multiplyScalar(0.25);
+    const f=h.filt, pt=0.045;   // predict ~45 ms ahead to hide camera latency
+    _q.set(f[27].dx*pt,f[28].dx*pt,f[29].dx*pt); if(_q.length()>0.12) _q.setLength(0.12); h.palm.add(_q);
     _q.copy(h.palm).multiplyScalar(S.arm); _q.y-=S.drop; _q.applyQuaternion(head.quaternion);
     h.target.copy(P.head).add(_q); });
 }
@@ -364,15 +405,15 @@ function stepPlayer(dt,now){
   // grab / release
   hands.forEach(h=>{
     if(!h.vis){ h.stuck=false; return; }
-    if(h.stuck){ const away=h.target.distanceTo(h.anchor), inside=collide(h.target,HR*1.05)>0;
+    if(h.stuck){ const away=h.target.distanceTo(h.anchor), inside=collide(h.target,HR*1.05+S.assist)>0;
       if((!inside&&away>0.05)||away>0.4) h.stuck=false; else h.pos.copy(h.anchor); }
-    if(!h.stuck){ const d=collide(h.target,HR);
+    if(!h.stuck){ const d=collide(h.target,HR+S.assist);
       if(d>0){ h.stuck=true; h.anchor.copy(_c.p); h.pos.copy(h.anchor); touchFX(h,Math.min(1,P.vel.length()/5+0.2)); }
       else h.pos.copy(h.target); }
   });
   const nowStuck=hands.some(h=>h.vis&&h.stuck);
-  P.hist.push({p:P.head.clone(),t:now}); while(P.hist.length>7) P.hist.shift();
-  if(nowStuck&&P.hist.length>2){ const a=P.hist[0], b=P.hist[P.hist.length-1], dtt=Math.max(0.016,(b.t-a.t)/1000); P.vel.subVectors(b.p,a.p).multiplyScalar(1/dtt); }
+  const slot=P.hist[P.hi]; slot.p.copy(P.head); slot.t=now; P.hi=(P.hi+1)%8; P.hn=Math.min(8,P.hn+1);
+  if(nowStuck&&P.hn>2){ const n=Math.min(P.hn,6), b=P.hist[(P.hi+7)%8], a=P.hist[(P.hi+8-n)%8], dtt=Math.max(0.016,(b.t-a.t)/1000); P.vel.subVectors(b.p,a.p).multiplyScalar(1/dtt); }
   if(P.wasStuck&&!nowStuck){ P.vel.multiplyScalar(S.jump); if(P.vel.length()>MAXV) P.vel.setLength(MAXV); }
   P.wasStuck=nowStuck;
   if(P.head.y<-5||!isFinite(P.head.x)){ P.head.set(0,1.2,8); P.vel.set(0,0,0); }
@@ -384,7 +425,7 @@ function tapJump(){ const now=performance.now(); if(now-P.lastJump<450) return; 
 let bots=[];
 class Bot{ constructor(i){ this.i=i; this.m=makeMonkey(FUR[i%FUR.length]); scene.add(this.m.g); this.pos=new V3(); this.vel=new V3(); this.it=false; this.ground=false; this.hop=0; this.ph=Math.random()*6; this.wander=Math.random()*6; this.cool=0; this.yaw=0; this.spawn(); }
   spawn(){ const a=this.i/Math.max(1,S.bots)*Math.PI*2+0.5; this.pos.set(Math.cos(a)*14,0.6,Math.sin(a)*14); this.vel.set(0,0,0); }
-  setIt(v){ this.it=v; this.m.fur.color.copy(v?LAVA:this.m.base); this.m.fur.emissive.set(v?0x7a1a00:0x000000); }
+  setIt(v){ this.it=v; this.m.fur.color.set(v?0xffb080:0xffffff); this.m.fur.emissive.set(v?0x8a2400:0x000000); }
   remove(){ scene.remove(this.m.g); scene.remove(this.m.shadow); }
   update(dt,t){
     let tx=null, tz=null, ty=0, mode='wander';
@@ -432,6 +473,10 @@ hudMid.visible=false; let midT=0; hudTop.userData.set(['']); hudMid.userData.set
 function flashMsg(lines,sec=2.5,bg='rgba(0,0,0,0.45)'){ hudMid.userData.set(lines,bg); hudMid.visible=true; hudMid.material.opacity=1; midT=sec; }
 const flash=new THREE.Mesh(new THREE.PlaneGeometry(3,3),new THREE.MeshBasicMaterial({color:0xff4a10,transparent:true,opacity:0,depthTest:false,depthWrite:false,fog:false,toneMapped:false}));
 flash.position.z=-0.5; flash.renderOrder=998; head.add(flash);
+const vigMat=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,fog:false,uniforms:{a:{value:0}},
+  vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader:`uniform float a; varying vec2 vUv; void main(){ float r=length(vUv-0.5)*2.0; gl_FragColor=vec4(0.0,0.0,0.0,smoothstep(0.45,0.95,r)*a); }`});
+const vig=new THREE.Mesh(new THREE.PlaneGeometry(1.6,1.6),vigMat); vig.position.z=-0.4; vig.renderOrder=997; head.add(vig);
 const calibRing=new THREE.Mesh(new THREE.RingGeometry(0.018,0.027,48),new THREE.MeshBasicMaterial({color:0xffd166,depthTest:false,transparent:true,fog:false,toneMapped:false}));
 calibRing.position.z=-0.45; calibRing.renderOrder=999; calibRing.visible=false; head.add(calibRing);
 
@@ -481,7 +526,8 @@ function rules(dt,t){
   else if(round.t>=120){ round.over=true; round.t=0; flashMsg([{t:'Раунд окончен',c:'#ffcf8a'},'Не водил: '+fmt(round.survive)],6); }
   round.hudT-=dt; if(round.hudT<=0){ round.hudT=0.3;
     const sick=bots.filter(b=>b.it).length+(P.it?1:0), total=bots.length+1;
-    hudTop.userData.set([{t:S.mode==='infect'?`🔥 ${sick}/${total}  ·  ${fmt(round.t)}${P.it?'  ·  ЗАРАЖАЙ!':'  ·  беги!'}`:`🏃 ${P.it?'ТЫ ВОДИШЬ':'беги'}  ·  ${fmt(Math.max(0,120-round.t))}  ·  не водил ${fmt(round.survive)}`,c:P.it?'#ffb07a':'#ffffff'}],'rgba(0,0,0,0.35)'); }
+    const fpsTxt=S.showFps?`  ·  ${Math.round(fps)} FPS`:'';
+    hudTop.userData.set([{t:S.mode==='infect'?`🔥 ${sick}/${total}  ·  ${fmt(round.t)}${P.it?'  ·  ЗАРАЖАЙ!':'  ·  беги!'}${fpsTxt}`:`🏃 ${P.it?'ТЫ ВОДИШЬ':'беги'}  ·  ${fmt(Math.max(0,120-round.t))}  ·  не водил ${fmt(round.survive)}${fpsTxt}`,c:P.it?'#ffb07a':'#ffffff'}],'rgba(0,0,0,0.35)'); }
 }
 const fmt=s=>{ s=Math.max(0,Math.floor(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
 
@@ -496,8 +542,8 @@ function tickCalib(dt){ if(!calib) return; calib.t+=dt; calibRing.rotation.z+=dt
   else if(calib.t>30){ calib=null; calibRing.visible=false; state='play'; resetRound(); flashMsg(['Руку не было видно','Начинаем без калибровки'],2.5); } }
 
 /* ================= render ================= */
-let W=1,H=1, dyn=QUAL[S.q].pr;
-function applyQuality(){ const Q=QUAL[S.q]; dyn=Math.min(devicePixelRatio,Q.pr); renderer.shadowMap.enabled=Q.shadow; const sun=scene.userData.sun; if(sun) sun.castShadow=Q.shadow;
+let W=1,H=1, dyn=QUAL[S.q].pr, hz=60; try{ hz=Math.max(60,window.Android&&window.Android.refresh?window.Android.refresh():60); }catch(e){}
+function applyQuality(){ const Q=QUAL[S.q]; dyn=Math.min(devicePixelRatio,Q.pr); maxFps=60; renderer.shadowMap.enabled=Q.shadow; renderer.shadowMap.needsUpdate=true; const sun=scene.userData.sun; if(sun) sun.castShadow=Q.shadow;
   rtL.dispose(); rtR.dispose(); rtL=mkRT(); rtR=mkRT(); postMat.uniforms.tL.value=rtL.texture; postMat.uniforms.tR.value=rtR.texture;
   scene.traverse(o=>{ if(o.material) o.material.needsUpdate=true; }); buildGrass(); resize(); }
 function resize(){ W=innerWidth; H=innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio,dyn)); renderer.setSize(W,H,false);
@@ -514,9 +560,12 @@ function render(){
   renderer.setRenderTarget(rtL); renderer.render(scene,camL); renderer.setRenderTarget(rtR); renderer.render(scene,camR);
   renderer.setRenderTarget(null); renderer.setViewport(0,0,W,H); renderer.render(postScene,postCam);
 }
-let fpsN=0,fpsT=performance.now(),fps=60,slow=0,fast=0;
-function tune(){ const Q=QUAL[S.q]; if(S.q==='pretty') return; if(fps<52){ slow++; fast=0; } else { fast++; slow=0; }
-  if(slow>=2&&dyn>0.6){ dyn=Math.max(0.6,dyn-0.12); slow=0; resize(); } else if(fast>=4&&dyn<Math.min(devicePixelRatio,Q.pr)){ dyn=Math.min(Q.pr,dyn+0.05); fast=0; resize(); } }
+let fpsN=0,fpsT=performance.now(),fps=60,slow=0,fast=0,maxFps=60;
+function tune(){ const Q=QUAL[S.q]; maxFps=Math.max(maxFps,Math.min(hz,fps)); const target=maxFps*0.92;
+  if(fps<target){ slow++; fast=0; } else { fast++; slow=0; }
+  if(slow>=2&&dyn>Q.min){ dyn=Math.max(Q.min,dyn-(fps<target*0.7?0.2:0.1)); slow=0; resize(); }
+  else if(fast>=3&&dyn<Math.min(devicePixelRatio,Q.pr)){ dyn=Math.min(Q.pr,dyn+0.05); fast=0; resize(); } }
+let frameNo=0;
 
 /* ================= loop ================= */
 let last=performance.now();
@@ -526,6 +575,7 @@ function frame(){
   if(state==='menu') return;
   const now=performance.now(), dt=Math.min(1/30,(now-last)/1000), t=now/1000; last=now;
   fpsN++; if(now-fpsT>1000){ fps=fpsN*1000/(now-fpsT); fpsN=0; fpsT=now; tune(); }
+  frameNo++; if(renderer.shadowMap.enabled&&frameNo%3===0) renderer.shadowMap.needsUpdate=true;
   updateHead();
   if(state==='calib'){ updateHandTargets(dt,now); tickCalib(dt); }
   else { stepPlayer(dt,now); bots.forEach(b=>b.update(dt,t)); rules(dt,t); birds(dt); }
@@ -538,6 +588,7 @@ function frame(){
     const c=P.it?LAVA:null; V.fur.color.set(c||0x4a3020); });
   if(midT>0){ midT-=dt; if(midT<0.4) hudMid.material.opacity=Math.max(0,midT/0.4); if(midT<=0) hudMid.visible=false; }
   if(flash.material.opacity>0) flash.material.opacity=Math.max(0,flash.material.opacity-dt*0.8);
+  const spd=P.vel.length(); vigMat.uniforms.a.value+=((S.vig&&state==='play'?THREE.MathUtils.clamp((spd-2.5)/5,0,0.8):0)-vigMat.uniforms.a.value)*Math.min(1,dt*6); vig.visible=vigMat.uniforms.a.value>0.01;
   render();
 }
 requestAnimationFrame(frame);
@@ -556,18 +607,19 @@ canvas.addEventListener('touchstart',e=>{ if(e.touches.length>=2&&state!=='menu'
 function fsReq(){ try{ const r=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen({navigationUI:'hide'}); if(r&&r.then) r.then(()=>{ try{ const l=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape'); if(l&&l.catch) l.catch(()=>{}); }catch(e){} }).catch(()=>{}); }catch(e){} }
 function startGame(flat,doCalib){
   ac(); preview=flat; fsReq(); $('#menu').style.display='none'; needCenter=true; last=performance.now(); resize();
-  startTracking();
+  startTracking(); turnYaw=0;
+  try{ window.Android&&window.Android.setVolTurn(!!S.volTurn); }catch(e){}
   if(doCalib){ state='calib'; calib={t:0,s:[]}; calibRing.visible=true; hudTop.userData.set(['Калибровка рук'],'rgba(0,0,0,0.35)'); flashMsg(['Смотри прямо и сведи пальцы','щипком в жёлтом кольце'],30); bots.forEach(b=>b.remove()); bots=[]; }
   else { state='play'; resetRound(); }
 }
-function showMenu(){ state='menu'; calib=null; calibRing.visible=false; $('#menu').style.display='block'; stopTracking(); setStat(); }
+function showMenu(){ state='menu'; try{ window.Android&&window.Android.setVolTurn(false); }catch(e){} calib=null; calibRing.visible=false; $('#menu').style.display='block'; stopTracking(); setStat(); }
 window.onBack=()=>{ if(state!=='menu'){ showMenu(); return 'menu'; } return 'exit'; };
 window.onAppPause=()=>{ if(state!=='menu') showMenu(); };
 $('#play').onclick=()=>startGame(false,false);
 $('#playFlat').onclick=()=>startGame(true,false);
 $('#calib').onclick=()=>startGame(false,true);
 
-buildWorld(); applyQuality(); setStat();
+buildWorld(); mergeStatic(); applyQuality(); setStat();
 }
 </script>
 </body>
