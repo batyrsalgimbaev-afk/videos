@@ -408,9 +408,9 @@ function physStep(dt,I){
   let Ffwd=0,driving=false,fixed=false;
   if(I.hand&&!w.front){Ffwd=-vF*mf*REF*.5;fixed=true}
   else if(!w.front&&thr!==0){driving=true;if(pb&&!pbRun)Ffwd=m*H.engineAccel*1.3/2;else
-   if(thr>0)Ffwd=m*engineAccel(vfCar)/2*(pbRun?.7:1);else Ffwd=vfCar>-H.reverseVel?-m*H.engineAccel*.7/2:0}
+   if(thr>0)Ffwd=m*engineAccel(vfCar)/2*(pbRun?.7:1);else Ffwd=vfCar>-H.reverseVel?-m*Math.min(H.engineAccel*.7,4.8)/2:0}
   else if(braking){Ffwd=-Math.sign(vF)*Math.min(Math.abs(vF)*mf*REF*.5,H.brakeDecel*m*(w.front?H.brakeBias:1-H.brakeBias)/2)}
-  else{Ffwd=-Math.sign(vF)*Math.min(Math.abs(vF)*mf*REF*.5,m*(w.front?.12:.9)/2);if(Math.abs(vF)<.4&&!I.gas)Ffwd=-vF*mf*REF*.5}
+  else{Ffwd=-Math.sign(vF)*Math.min(Math.abs(vF)*mf*REF*.5,m*(w.front?.12:.9)/2);if(Math.abs(vF)<.4&&!I.gas&&!I.brake)Ffwd=-vF*mf*REF*.5}
   // adhesive limit: load * traction, split by traction bias
   let lim=load*.9*H.tractionMult*(w.front?2*H.tractionBias:2*(1-H.tractionBias));
   if(fixed)lim*=H.handbrakeGrip;
@@ -541,7 +541,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/
  for(const o of smoke){if(o.life<=0)continue;o.life-=dt/o.max;o.s.position.addScaledVector(o.v,dt);o.v.multiplyScalar(1-dt*.8);const k=1-o.life;o.s.scale.setScalar(1+k*5);o.s.material.opacity=o.life*.5*o.amt;if(o.life<=0)o.s.visible=false}
  // chase camera: trails the car's nose, swings out during slides
  const flat=Math.hypot(ax.Z.x,ax.Z.z)>.3;
- const ty=(wheelsOn===0&&spd>4)?Math.atan2(v.x,v.z):(vf<-3&&spd>3?Math.atan2(v.x,v.z):flat?h:camYaw);
+ const ty=(wheelsOn===0&&spd>4)?Math.atan2(v.x,v.z):flat?h:camYaw;
  let dy=((ty-camYaw)%TAU+3*PI)%TAU-PI;camYaw+=dy*Math.min(1,dt*(wheelsOn?3.2:1.6));
  const dist=6.8+spd*.03,ht=2.3+spd*.01;
  const want=tmpV.set(p.x-Math.sin(camYaw)*dist,p.y+ht,p.z-Math.cos(camYaw)*dist);
