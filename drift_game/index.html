@@ -333,10 +333,10 @@ let smI=0;function puff(p,amt){const o=smoke[smI++%smoke.length];o.s.position.co
 // Values follow the layout of a classic handling line: mass, turn mass, drag, centre of mass,
 // traction multiplier / loss / bias, transmission, brakes, steering lock, suspension.
 const H={mass:1400,turnMass:2500,drag:2.2,com:new V3(0,.42,.12),
- tractionMult:.95,tractionLoss:.78,tractionBias:.58,
- maxVel:64,engineAccel:8,reverseVel:12,
+ tractionMult:.95,tractionLoss:.72,tractionBias:.58,
+ maxVel:80,engineAccel:10.5,reverseVel:12,
  brakeDecel:11,brakeBias:.6,handbrakeGrip:.55,steerLock:45*PI/180,
- suspForce:1.15,peakSlip:.09,slideDrive:.8,pbGrip:.6,pbPush:2.6,pbYawDamp:2.2,suspDamp:.5,travel:.3,wheelR:.33,mountY:.5};
+ suspForce:1.15,peakSlip:.09,slideDrive:.8,pbGrip:.45,pbPush:3.6,pbYawDamp:1.6,suspDamp:.5,travel:.3,wheelR:.33,mountY:.5};
 const G=20,REF=50; // gravity and reference tick of the original game loop (units/s)
 const WH=[[.82,1.33,1],[-.82,1.33,1],[.82,-1.3,0],[-.82,-1.3,0]].map(([x,z,f])=>({x,z,front:f,mount:new V3(x,H.mountY,z),comp:0,t:0,hit:false,state:0,spin:0,cp:new V3(),n:new V3(),load:0,slide:0,skLast:null}));
 const HULL=[[.9,.3,1.6],[-.9,.3,1.6],[.9,.3,-1.6],[-.9,.3,-1.6],[.88,.45,2.1],[-.88,.45,2.1],[.88,.45,-2.1],[-.88,.45,-2.1],[0,.5,2.22],[0,.5,-2.22],
@@ -381,7 +381,7 @@ function physStep(dt,I){
  if(steer*slipNow>0)lockEff=Math.min(H.steerLock,Math.max(lockEff,Math.abs(slipNow)+.12));
  // gas + brake together: power-brake. Standing still it is a burnout, at speed the rear lets go
  const pb=I.gas&&I.brake,pbRun=pb&&spdH>6;if(pbRun&&!pbOn)pbEntry=spdH;pbOn=pbRun;pbEntry*=1-.05*dt;
- if(pbRun)lockEff=Math.max(lockEff,H.steerLock*.45);
+ if(pbRun)lockEff=Math.max(lockEff,H.steerLock*.58);
  steerA=steer*lockEff;
  const reverse=I.brake&&!I.gas&&vfCar<1.5,braking=I.brake&&vfCar>=1.5&&!pbRun||pb&&!pbRun;
  const thr=I.gas?1:reverse?-1:0;
@@ -415,6 +415,7 @@ function physStep(dt,I){
   let lim=load*.9*H.tractionMult*(w.front?2*H.tractionBias:2*(1-H.tractionBias));
   if(fixed)lim*=H.handbrakeGrip;
   if(pb&&!w.front)lim*=pbRun?H.pbGrip:.3;
+  if(driving&&!pb&&Ffwd>0&&vfCar>5&&Math.abs(steer)<.3&&!I.hand)Ffwd=Math.min(Ffwd,lim*.97);
   // side force grows with slip angle up to the limit (~5 deg), never more than what stops the wheel sliding
   let Fside=-Math.sign(vS)*Math.min(Math.abs(vS)*ms*REF*.5,lim*Math.abs(vS)/(Math.max(Math.abs(vF),3)*H.peakSlip));
   const tot=Math.hypot(Ffwd,Fside);w.state=0;
