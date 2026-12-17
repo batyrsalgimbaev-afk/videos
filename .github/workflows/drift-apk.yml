@@ -1,0 +1,57 @@
+name: Build drift game APK
+
+on:
+  push:
+    paths:
+      - 'drift_game/**'
+      - '.github/workflows/drift-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Bundle the game into the app (three.js offline)
+        working-directory: drift_game
+        run: |
+          mkdir -p android/app/src/main/assets
+          npm pack three@0.128.0 --silent
+          tar xzf three-0.128.0.tgz
+          cp package/build/three.min.js android/app/src/main/assets/three.min.js
+          sed 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#three.min.js#' index.html > android/app/src/main/assets/index.html
+          grep -q 'src="three.min.js"' android/app/src/main/assets/index.html
+
+      - name: Build APK
+        working-directory: drift_game/android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Rename
+        run: cp drift_game/android/app/build/outputs/apk/debug/app-debug.apk SunsetDrift.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SunsetDrift-apk
+          path: SunsetDrift.apk
+
+      - name: Publish to a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=drift-apk-latest
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" SunsetDrift.apk --target "$GITHUB_SHA" --prerelease \
+            --title "Закатный дрифт APK" --notes "Сборка из ${GITHUB_SHA::7}"
