@@ -162,7 +162,7 @@ export class Game {
     const gal = this.mw;
     this._galReq = (this._galReq || 0) + 1;
     const req = this._galReq;
-    this.pool.submit({ type: 'galaxy', params: galParams(gal), nStars: q.galStars, nGlow: q.galGlow, nDust: q.galDust }, -1000, (d) => {
+    this.pool.submit({ type: 'galaxy', params: galParams(gal), nStars: q.galStars, nGlow: q.galGlow, nDust: q.galDust, imgN: 640 }, -1000, (d) => {
       if (req !== this._galReq) return;
       if (this.galParticles) this.galParticles.dispose();
       this.galParticles = new GalaxyParticles(gal, d);
@@ -328,7 +328,7 @@ export class Game {
     let ux = cam.local.x / d, uy = cam.local.y / d, uz = cam.local.z / d;
     if (cam.corot) { const o = b.orient; const x = o[0] * ux + o[1] * uy + o[2] * uz, y = o[3] * ux + o[4] * uy + o[5] * uz, z = o[6] * ux + o[7] * uy + o[8] * uz; ux = x; uy = y; uz = z; }
     const el = (ux * lx + uy * ly + uz * lz) / ll;
-    const thick = Math.min(1, (b.atmo.rayleigh[2] * b.atmo.H) / (33.1e-6 * 8000) * 1.2 + (b.atmo.thick ? 1 : 0));
+    const thick = Math.min(1, (b.atmo.rayleigh[2] * b.atmo.H + b.atmo.mie[1] * (b.atmo.mieH || 1200)) / 0.29 * 1.2 + (b.atmo.thick ? 1 : 0));
     // яркость неба ~ столб воздуха над головой
     const hk = Math.min(1, Math.exp(-Math.max(0, alt) / b.atmo.H) * 6);
     this._sunEl = el; this._airK = thick * hk;

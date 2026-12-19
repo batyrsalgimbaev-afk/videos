@@ -59,6 +59,7 @@ export class GalaxyMap {
   }
   // изображение диска галактики из частиц
   setGalaxyData(gal, d) {
+    if (d.img && d.imgN) return this._setAnalytic(gal, d);
     const N = 768;
     const L = gal.radius * 1.3;
     const acc = new Float32Array(N * N * 3), dust = new Float32Array(N * N);
@@ -105,6 +106,45 @@ export class GalaxyMap {
         im.data[o * 4 + j] = Math.round(255 * Math.pow(v, 0.65));
       }
       im.data[o * 4 + 3] = 255;
+    }
+    cx.putImageData(im, 0, 0);
+    this.img = c; this.imgL = L;
+    this.dirty = true;
+  }
+  // гладкое изображение из аналитической модели + россыпь звёзд из частиц
+  _setAnalytic(gal, d) {
+    const N = d.imgN, L = gal.radius * 1.3, px = (2 * L) / N;
+    const acc = d.img.slice();
+    const st = d.stars;
+    // для зернистости: частицы звёзд по одному пикселю
+    let mean = 0;
+    for (let i = 0; i < N * N * 3; i += 3) mean += acc[i] + acc[i + 1] + acc[i + 2];
+    mean /= N * N;
+    const w = mean * N * N / Math.max(1, st.length / 8) * 0.1;
+    for (let i = 0; i < st.length; i += 8) {
+      const fx = Math.floor((st[i] + L) / px), fz = Math.floor((st[i + 2] + L) / px);
+      if (fx < 0 || fz < 0 || fx >= N || fz >= N) continue;
+      const o = (fz * N + fx) * 3;
+      const loc = d.img[o] + d.img[o + 1] + d.img[o + 2];
+      const l = Math.min(st[i + 7] * w, loc * 0.6);
+      acc[o] += st[i + 4] * l; acc[o + 1] += st[i + 5] * l; acc[o + 2] += st[i + 6] * l;
+    }
+    const tmp = [];
+    for (let i = 0; i < N * N; i += 5) { const v = acc[i * 3] + acc[i * 3 + 1] + acc[i * 3 + 2]; if (v > 0) tmp.push(v); }
+    tmp.sort((a, b) => a - b);
+    const mx = tmp.length ? tmp[Math.floor(tmp.length * 0.997)] : 1;
+    const c = document.createElement('canvas');
+    c.width = N; c.height = N;
+    const cx = c.getContext('2d');
+    const im = cx.createImageData(N, N);
+    const k = 2.2 / Math.max(mx, 1e-12);
+    for (let o = 0; o < N * N; o++) {
+      for (let j = 0; j < 3; j++) {
+        const v = 1 - Math.exp(-acc[o * 3 + j] * k * 3);
+        im.data[o * 4 + j] = Math.round(255 * Math.pow(v, 0.8));
+      }
+      // прозрачность там, где темно, — без «квадрата» вокруг галактики
+      im.data[o * 4 + 3] = Math.min(255, Math.max(im.data[o * 4], im.data[o * 4 + 1], im.data[o * 4 + 2]) * 4);
     }
     cx.putImageData(im, 0, 0);
     this.img = c; this.imgL = L;

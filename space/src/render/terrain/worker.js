@@ -11,6 +11,9 @@ self.onmessage = (e) => {
     const g = new GalaxyModel(m.params);
     const s = g.sampleParticles(m.nStars, m.nGlow, m.nDust);
     const stars = s.stars.slice(), glow = s.glow.slice(), dust = s.dust.slice();
-    self.postMessage({ type: 'galaxy', id: m.id, stars, glow, dust }, [stars.buffer, glow.buffer, dust.buffer]);
+    const img = m.imgN ? g.faceOnImage(m.imgN, g.radius * 1.3) : null;
+    const tr = [stars.buffer, glow.buffer, dust.buffer];
+    if (img) tr.push(img.buffer);
+    self.postMessage({ type: 'galaxy', id: m.id, stars, glow, dust, img, imgN: m.imgN || 0 }, tr);
   }
 };

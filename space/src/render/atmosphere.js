@@ -95,7 +95,7 @@ void main() {
       float tc = k == 0 ? tc1 : tc2;
       if (tc > prevT && tc <= tb) {
         vec3 pc = o + d * tc;
-        int oct = tc < 60.0 ? 10 : (tc < 250.0 ? 8 : (tc < 2000.0 ? 5 : 4));
+        int oct = tc < 60.0 ? 10 : (tc < 250.0 ? 8 : (tc < 3000.0 ? 6 : 5));
         float a = cloudDen(pc, oct);
         if (a > 0.003) {
           vec3 n = normalize(toOb(pc));

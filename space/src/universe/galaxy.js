@@ -38,11 +38,91 @@ export class GalaxyModel {
   // множитель спиральных рукавов в точке диска (0..~1)
   armFactor(x, z, R) {
     if (this.arms <= 0 || R < 1) return 0;
+    const c = 0.5 + 0.5 * Math.cos(this._armPh(x, z, R));
+    return Math.pow(c, this.armSharp) * this._armStart(R);
+  }
+  // рукава начинаются от концов перемычки (или от края балджа)
+  _armStart(R) {
+    return this.barLen > 0 ? smooth(this.barLen * 0.45, this.barLen * 0.95, R) : smooth(this.bulgeR * 0.6, this.bulgeR * 1.8, R);
+  }
+  _armPh(x, z, R) {
     const th = Math.atan2(z, x);
     const warp = this.noise.get(x / this.radius * 3, 0.5, z / this.radius * 3) * 0.6;
-    const ph = this.arms * (th - Math.log(R / 1000) / this.tanP - this.armPhase) + warp * 2;
-    const c = 0.5 + 0.5 * Math.cos(ph);
-    return Math.pow(c, this.armSharp);
+    return this.arms * (th - Math.log(R / 1000) / this.tanP - this.armPhase) + warp * 2;
+  }
+  // яркость диска «плашмя» в точке (x, z) локальных св. лет: линейный RGB (произв. единицы)
+  faceOnAt(x, z, o) {
+    o[0] = 0; o[1] = 0; o[2] = 0;
+    const R = Math.sqrt(x * x + z * z);
+    if (this.type === 'elliptical') {
+      let sum = 0;
+      for (let k = 0; k < 6; k++) { const y = YS[k] * this.bulgeR; sum += this.densityRaw(x, y, z) * YW[k] * this.bulgeR; }
+      o[0] = sum; o[1] = sum * 0.82; o[2] = sum * 0.62;
+      return o;
+    }
+    if (this.type === 'irregular') {
+      let nd = 0;
+      for (const bl of this.blobs) {
+        const d2 = ((x - bl.x) ** 2 + (z - bl.z) ** 2) / (bl.s * bl.s);
+        if (d2 < 9) nd += bl.w * Math.exp(-d2) * bl.s;
+      }
+      const n = 0.55 + 0.45 * this.noise.get(x / this.radius * 4, 0.3, z / this.radius * 4);
+      const k = Math.max(0, this.noise.get(x / this.radius * 18, 2.1, z / this.radius * 18) - 0.25);
+      nd *= n;
+      o[0] = nd * (0.75 + k * 3); o[1] = nd * (0.82 + k * 1.2); o[2] = nd * (1.0 + k * 1.8);
+      return o;
+    }
+    const edge = smooth(this.radius * 1.15, this.radius * 0.75, R);
+    const disk = Math.exp(-R / this.Rd) * edge;
+    let af = 0, dl = 0;
+    if (this.arms > 0 && R > 1) {
+      const ph = this._armPh(x, z, R);
+      const st = this._armStart(R);
+      af = Math.pow(0.5 + 0.5 * Math.cos(ph), this.armSharp) * st;
+      dl = Math.pow(0.5 + 0.5 * Math.cos(ph + 0.55), this.armSharp * 1.4) * st;
+    }
+    const inner = 1 - Math.exp(-R / (this.bulgeR * 1.5));
+    const old = disk * (0.55 + 0.27 * this.armStrength * af) * 2 * this.zd + disk * 0.24 * this.zd;
+    const young = disk * (0.01 + 0.08 * this.armStrength * af) * this.youngBias * 0.6 * this.zd * inner * 22;
+    const kn = this.noise.get(x / 420, 7.7, z / 420);
+    const hii = young * Math.pow(Math.max(0, kn - 0.3), 2) * 9 * af;
+    // балдж и бар — интеграл по высоте
+    let bul = 0;
+    if (R < this.bulgeR * 10) {
+      for (let k = 0; k < 6; k++) {
+        const y = YS[k] * this.bulgeR;
+        const r = Math.sqrt(R * R + y * y * 2.2);
+        const m = r / this.bulgeR + 0.05;
+        bul += this.bulge * 0.06 / (m * Math.pow(1 + m, 3)) * this.oldBias * YW[k] * this.bulgeR;
+      }
+    }
+    if (this.barLen > 0) {
+      const ca = Math.cos(this.barAngle), sa = Math.sin(this.barAngle);
+      const bx = x * ca + z * sa, bz = -x * sa + z * ca;
+      const q = (bx / this.barLen) ** 2 + (bz / (this.barLen * 0.3)) ** 2;
+      bul += this.bulge * 0.02 * Math.exp(-q * 2) * this.zd * 1.5;
+    }
+    // пылевые полосы с внутренней стороны рукавов
+    const tau = this.dust * disk / Math.exp(-8000 / this.Rd) * (0.25 + 2.2 * dl) * inner * 0.9;
+    const T = Math.exp(-tau), Tb = Math.exp(-tau * 0.35);
+    o[0] = (old * 1.0 + young * 0.55 + hii * 1.0) * T + bul * 1.0 * Tb;
+    o[1] = (old * 0.9 + young * 0.7 + hii * 0.42) * T + bul * 0.8 * Tb;
+    o[2] = (old * 0.74 + young * 1.0 + hii * 0.6) * T + bul * 0.55 * Tb;
+    return o;
+  }
+  // изображение плашмя N×N на квадрате [-L, L]²
+  faceOnImage(N, L) {
+    const img = new Float32Array(N * N * 3);
+    const px = (2 * L) / N, o = [0, 0, 0];
+    for (let j = 0; j < N; j++) {
+      const z = -L + (j + 0.5) * px;
+      for (let i = 0; i < N; i++) {
+        this.faceOnAt(-L + (i + 0.5) * px, z, o);
+        const k = (j * N + i) * 3;
+        img[k] = o[0]; img[k + 1] = o[1]; img[k + 2] = o[2];
+      }
+    }
+    return img;
   }
   // сырая плотность (без нормировки); при avgArms — усреднение по рукавам
   densityRaw(x, y, z, avgArms = false) {
@@ -214,5 +294,7 @@ export class GalaxyModel {
 }
 const _t = { x: 0, y: 0, z: 0 };
 const _p = { x: 0, y: 0, z: 0, size: 0, r: 0, g: 0, b: 0, lum: 0, af: undefined };
+// узлы интегрирования по высоте (в масштабах балджа), трапеции по 0..∞ с удвоением
+const YS = [0, 0.4, 1, 2, 4, 8], YW = [0.4, 0.7, 0.8, 1.5, 3, 4];
 function sech2(x) { const c = Math.cosh(Math.min(20, Math.abs(x))); return 1 / (c * c); }
 function smooth(e0, e1, x) { let t = (x - e0) / (e1 - e0); t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
