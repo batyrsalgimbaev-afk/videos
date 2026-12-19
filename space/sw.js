@@ -1,5 +1,5 @@
 // Service worker: офлайн-режим. Версия кэша подставляется при сборке.
-const CACHE = 'bzb-mxup6o4r';
+const CACHE = 'bzb-mxupy9fv';
 const ASSETS = ['./', './index.html', './app.js', './worker.js', './style.css', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
