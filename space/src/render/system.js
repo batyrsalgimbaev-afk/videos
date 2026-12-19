@@ -139,7 +139,7 @@ export class SystemRenderer {
       }
       this._label(b, rx, ry, rz, d, ppx, ctx);
       // орбиты
-      if (b.orbit && ctx.showOrbits && (b.parent === star || (b.parent === focus && b.kind === 'moon'))) {
+      if (b.orbit && ctx.showOrbits && (ctx.uiK ?? 1) > 0.005 && (b.parent === star || (b.parent === focus && b.kind === 'moon'))) {
         let o = this.orbits.get(b);
         if (!o) { o = new OrbitLine(b, ORBIT_COL[b.kind] || 0x8899aa); this.orbits.set(b, o); this.scene.add(o.line); }
         if (Math.abs(ctx.time - o.lastT) > Math.max(o.body.orbit.period * 0.002, 3600) || ctx.timeJump) o.rebuild(ctx.time);
@@ -150,7 +150,7 @@ export class SystemRenderer {
         o.mat.uniforms.uBody.value.set(bx, by, bz);
         o.mat.uniforms.uFadeR.value = Math.min(d * 0.6, b.orbit.a * 0.08);
         const sel = ctx.selected === b;
-        o.mat.uniforms.uAlpha.value = (sel ? 0.9 : 0.4) * (b.kind === 'moon' ? 0.6 : 1) * (ctx.uiK || 1);
+        o.mat.uniforms.uAlpha.value = (sel ? 0.9 : 0.4) * (b.kind === 'moon' ? 0.6 : 1) * (ctx.uiK ?? 1);
       } else {
         const o = this.orbits.get(b); if (o) o.line.visible = false;
       }

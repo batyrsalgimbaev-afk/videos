@@ -20,6 +20,7 @@ export function fmtDist(m) {
 }
 export function fmtSpeed(v) {
   const a = Math.abs(v);
+  if (a < 0.05) return '0 м/с';
   if (a < 1000) return `${nf(v, 1)} м/с`;
   if (a < 0.01 * C) return `${nf(v / 1000, 1)} км/с`;
   if (a < 100 * C) return `${nf(v / C, 2)} c`;

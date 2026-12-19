@@ -263,13 +263,15 @@ export class Game {
     this._updateStarfield();
     this._updateSky();
     // экспозиция по освещённости в точке камеры
-    const F = this._fluxAtCamera();
+    const day = this._daylight();
+    this._dayK = day;
+    // в атмосфере у поверхности при низком солнце глаз адаптируется к сумеркам
+    const twi = Math.max(0.15, Math.min(1, (this._sunEl + 0.12) / 0.4));
+    const F = this._fluxAtCamera() * (1 - this._airK * (1 - twi));
     const Et = Math.min(3000, Math.max(0.02, 1.6 * Math.pow(Math.max(F, 1e-12), -0.85)));
     this.exposure = Math.exp(Math.log(this.exposure) + (Math.log(Et) - Math.log(this.exposure)) * (1 - Math.exp(-dt * 2.5)));
     e.exposure = this.exposure;
     const adapt = Math.pow(2.5 / this.exposure, 0.8);
-    const day = this._daylight();
-    this._dayK = day;
     // камера
     e.camera.quaternion.copy(cam.qW);
     e.camera.near = cam.alt < 50 ? 0.05 : 0.5;
@@ -287,7 +289,7 @@ export class Game {
     this.sysRender.update(cam.pos, {
       camQuat: cam.qW, px, time: this.clock.t, lightK: 1, quality: q, showOrbits: this.settings.orbits,
       selected: this.selected && this.selected.type === 'body' ? this.selected.body : null, labels: this.settings.labels,
-      dotBoost: 2.0, starDiskK: 2.5 / this.exposure, glowK: adapt, timeJump: this.timeJump, uiK: 1.5 / this.exposure,
+      dotBoost: 2.0, starDiskK: 2.5 / this.exposure, glowK: adapt, timeJump: this.timeJump, uiK: 1.5 / this.exposure * Math.max(0, 1 - 1.5 * this._dayK),
     });
     this.timeJump = false;
     // атмосфера
@@ -313,6 +315,7 @@ export class Game {
   // доля дневного неба в атмосфере (гасит звёзды)
   _daylight() {
     const cam = this.cam, b = cam.frame;
+    this._airK = 0; this._sunEl = 1;
     if (!b || !b.atmo || !this.system) return 0;
     const d = Math.hypot(cam.local.x, cam.local.y, cam.local.z);
     const alt = d - b.radius;
@@ -326,8 +329,10 @@ export class Game {
     if (cam.corot) { const o = b.orient; const x = o[0] * ux + o[1] * uy + o[2] * uz, y = o[3] * ux + o[4] * uy + o[5] * uz, z = o[6] * ux + o[7] * uy + o[8] * uz; ux = x; uy = y; uz = z; }
     const el = (ux * lx + uy * ly + uz * lz) / ll;
     const thick = Math.min(1, (b.atmo.rayleigh[2] * b.atmo.H) / (33.1e-6 * 8000) * 1.2 + (b.atmo.thick ? 1 : 0));
-    const hk = 1 - Math.min(1, Math.max(0, alt / (top * 0.6)));
-    return Math.min(1, Math.max(0, (el + 0.12) / 0.22)) * thick * hk * hk;
+    // яркость неба ~ столб воздуха над головой
+    const hk = Math.min(1, Math.exp(-Math.max(0, alt) / b.atmo.H) * 6);
+    this._sunEl = el; this._airK = thick * hk;
+    return Math.min(1, Math.max(0, (el + 0.12) / 0.22)) * thick * hk;
   }
   _setupAtmosphere() {
     const tgt = this.sysRender.atmoTarget;
@@ -706,7 +711,7 @@ export class Game {
       return;
     }
     // планеты: перебираем ближайшие звёзды и генерируем их системы
-    const test = kind === 'earthlike' ? (b) => /Землеподобная|земного типа|Океаническая/.test(b.cls) : (b) => !!b.rings && b.surf && b.surf.kind === 'gas';
+    const test = kind === 'earthlike' ? (b) => /Землеподобная|Океаническая/.test(b.cls) || (/земного типа/.test(b.cls) && b.mass < 3 * 5.97e24 && b.phys.T > 240 && b.phys.T < 330) : (b) => !!b.rings && b.surf && b.surf.kind === 'gas' && Math.max(...b.rings.bands.map((q) => q[2])) > 0.3;
     const cand = this.catalog.active.filter((s) => s.phys.kind === 'star' && s.phys.mass < 8).map((s) => [s, Math.hypot(s.wx - c.x, s.wy - c.y, s.wz - c.z)]).sort((a, b) => a[1] - b[1]);
     const t0 = performance.now();
     for (const [s] of cand) {

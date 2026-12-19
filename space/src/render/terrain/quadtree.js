@@ -66,7 +66,7 @@ export class TerrainLOD {
     if (this.disposed) return;
     this.frame++;
     const D = Math.hypot(cam.x, cam.y, cam.z);
-    this.cam = cam; this.camD = D;
+    this.cam = { x: cam.x, y: cam.y, z: cam.z }; this.camD = D;
     this.cdx = cam.x / D; this.cdy = cam.y / D; this.cdz = cam.z / D;
     const Rmin = this.R - this.amp, Rmax = this.R + this.amp;
     this.horizon = D > Rmin ? Math.acos(Math.min(1, Rmin / D)) + Math.acos(Math.min(1, Rmin / Rmax)) : Math.PI;
@@ -114,7 +114,8 @@ export class TerrainLOD {
   _request(n, d) {
     if (n.state !== 0) return;
     n.state = 1;
-    const pr = n.level * 2 + Math.min(d / n.edge, 20) * 0.15;
+    // важнее всего крупные и близкие к камере чанки (d/edge мало), при равенстве — грубые
+    const pr = Math.min(d / n.edge, 40) + n.level * 0.03;
     this.pool.submit({ type: 'chunk', params: this.params, face: n.face, level: n.level, ix: n.ix, iy: n.iy, N: this.N }, pr, (res) => this._onChunk(n, res.r), () => {
       const ok = !this.disposed && n.lastUsed >= this.frame - 3;
       if (!ok) n.state = 0;

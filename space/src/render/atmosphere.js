@@ -12,7 +12,7 @@ uniform mat4 uInvProj; uniform mat3 uViewToPlanet; uniform float uLogFar;
 uniform vec3 uCamP; uniform float uCg; uniform float uCa; uniform float uCc;
 uniform float uR; uniform float uRa; uniform float uRc; uniform float uFlat;
 uniform vec3 uSunP; uniform vec3 uSunI;
-uniform vec3 uBR; uniform vec3 uBM; uniform vec3 uBA; uniform float uHR; uniform float uHM; uniform float uG;
+uniform vec3 uBR; uniform vec3 uBM; uniform vec3 uBA; uniform float uHR; uniform float uHM; uniform float uG; uniform vec3 uMsF;
 uniform int uSteps; uniform float uInside;
 uniform float uCloudOn; uniform float uCov; uniform vec3 uCCol; uniform float uCOp; uniform float uCScale; uniform float uCRot; uniform float uCBands; uniform float uCSeed;
 in vec2 vUv; out vec4 fragColor;
@@ -42,7 +42,9 @@ float cloudDen(vec3 p, int oct) {
   float lat = dir.y;
   vec3 w = q * uCScale + vec3(uCSeed);
   float warp = gnoise(w * 0.7) * 0.6;
-  float n = fbm3(w + vec3(warp, 0.0, -warp), oct) * 0.9 + 0.5;
+  float n = fbm3(w + vec3(warp, 0.0, -warp), min(oct, 6)) * 0.9 + 0.5;
+  // мелкие детали вблизи (от ~14 км до ~2 км)
+  if (oct > 6) n += fbm3(w * 90.0 + vec3(3.1, warp, 1.7), oct - 6) * 0.24;
   n += uCBands * 0.25 * sin(lat * 30.0 + warp * 4.0);
   float cov = uCov + (uCov < 0.99 ? 0.12 * cos(lat * 9.0) - 0.05 : 0.0);
   return smoothstep(1.0 - cov - 0.05, 1.0 - cov + 0.22, n) * uCOp;
@@ -93,7 +95,7 @@ void main() {
       float tc = k == 0 ? tc1 : tc2;
       if (tc > prevT && tc <= tb) {
         vec3 pc = o + d * tc;
-        int oct = tc < 200.0 ? 6 : (tc < 2000.0 ? 5 : 4);
+        int oct = tc < 60.0 ? 10 : (tc < 250.0 ? 8 : (tc < 2000.0 ? 5 : 4));
         float a = cloudDen(pc, oct);
         if (a > 0.003) {
           vec3 n = normalize(toOb(pc));
@@ -104,7 +106,7 @@ void main() {
           vec3 Tsc = exp(-tauc);
           float below = length(toOb(o)) < rc ? 1.0 : 0.0;
           float lit = below > 0.5 ? (0.25 + 0.75 * (1.0 - a)) * smoothstep(-0.15, 0.3, mus) : (0.15 + 0.85 * max(mus + 0.1, 0.0));
-          vec3 cr = uCCol * Tsc * lit * 0.15 + uCCol * 0.004 * smoothstep(-0.2, 0.2, mus);
+          vec3 cr = uCCol * Tsc * lit * 0.15 + uCCol * (0.004 + uMsF * 0.035) * smoothstep(-0.25, 0.15, mus);
           S += T * cr * a;
           T *= 1.0 - a;
         }
@@ -121,6 +123,10 @@ void main() {
     vec3 ext = (uBR + uBA) * rhoR + uBM * 1.1 * rhoM;
     vec3 Tstep = exp(-ext * dt);
     vec3 sc = (uBR * rhoR * phR + uBM * rhoM * phM) * Ts;
+    // грубая оценка многократного рассеяния: изотропная добавка цвета неба
+    float muM = max(mus, 0.3);
+    vec3 Tms = exp(-((uBR + uBA) * uHR * rhoR * chap(r / uHR, muM) + uBM * 1.1 * uHM * rhoM * chap(r / uHM, muM)));
+    sc += (uBR * rhoR + uBM * rhoM) * Tms * uMsF * (0.16 * smoothstep(-0.25, 0.15, mus));
     S += T * sc * (1.0 - Tstep) / max(ext, vec3(1e-9));
     T *= Tstep;
     prevT = tb;
@@ -144,7 +150,7 @@ export class AtmospherePass extends FullscreenPass {
       tScene: { value: null }, tDepth: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uViewToPlanet: { value: new THREE.Matrix3() }, uLogFar: { value: 1 },
       uCamP: { value: new THREE.Vector3() }, uCg: { value: 0 }, uCa: { value: 0 }, uCc: { value: 0 }, uR: { value: 1 }, uRa: { value: 1 }, uRc: { value: 1 }, uFlat: { value: 0 },
       uSunP: { value: new THREE.Vector3(1, 0, 0) }, uSunI: { value: new THREE.Vector3(1, 1, 1) },
-      uBR: { value: new THREE.Vector3() }, uBM: { value: new THREE.Vector3() }, uBA: { value: new THREE.Vector3() }, uHR: { value: 8 }, uHM: { value: 1.2 }, uG: { value: 0.76 },
+      uBR: { value: new THREE.Vector3() }, uBM: { value: new THREE.Vector3() }, uBA: { value: new THREE.Vector3() }, uHR: { value: 8 }, uHM: { value: 1.2 }, uG: { value: 0.76 }, uMsF: { value: new THREE.Vector3() },
       uSteps: { value: 12 }, uInside: { value: 0 },
       uCloudOn: { value: 0 }, uCov: { value: 0.5 }, uCCol: { value: new THREE.Vector3(1, 1, 1) }, uCOp: { value: 1 }, uCScale: { value: 5 }, uCRot: { value: 0 }, uCBands: { value: 0 }, uCSeed: { value: 0 },
     });
@@ -173,6 +179,8 @@ export class AtmospherePass extends FullscreenPass {
     u.uBM.value.set(at.mie[0] / km, at.mie[1] / km, at.mie[2] / km);
     const ab = at.absorb || [0, 0, 0];
     u.uBA.value.set(ab[0] / km, ab[1] / km, ab[2] / km);
+    const mH = at.mieH || 1200;
+    u.uMsF.value.set(1 - Math.exp(-(at.rayleigh[0] * at.H + at.mie[0] * mH)), 1 - Math.exp(-(at.rayleigh[1] * at.H + at.mie[1] * mH)), 1 - Math.exp(-(at.rayleigh[2] * at.H + at.mie[2] * mH)));
     u.uHR.value = at.H * km; u.uHM.value = (at.mieH || 1200) * km; u.uG.value = at.g ?? 0.76;
     u.uSteps.value = a.steps;
     u.uInside.value = pl < Ra ? 1 : 0;
