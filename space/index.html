@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#04060c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="Безбрежье — бесконечная процедурная Вселенная в браузере">
+<title>Безбрежье — симулятор Вселенной</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="overlay"></canvas>
+<div id="hud">
+  <div id="top">
+    <div id="loc"><div id="locName">—</div><div id="locSub"></div></div>
+    <div id="spd"><div id="spdVal">—</div><div id="spdSub"></div></div>
+  </div>
+  <div id="timebar"><span id="dateVal"></span> <span id="tsVal"></span></div>
+  <div id="fps"></div>
+</div>
+<div id="side">
+  <button id="bSearch" title="Поиск">⌕</button>
+  <button id="bMap" title="Карта">◎</button>
+  <button id="bTime" title="Время">◷</button>
+  <button id="bHome" title="Домой">⌂</button>
+  <button id="bSet" title="Настройки">⚙</button>
+</div>
+<div id="joy"><div class="ring"></div><div class="knob"></div></div>
+<div id="vbtns"><button id="bUp">▲</button><button id="bDn">▼</button></div>
+<div id="speedbar"><button id="bSlow">−</button><div id="speedTxt">скорость</div><button id="bFast">+</button></div>
+<div id="ctx"><button id="bLand" class="hidden">Взлёт</button><button id="bStop" class="hidden">Стоп</button></div>
+
+<div id="panel" class="sheet hidden">
+  <div class="sheetHead"><div><div id="pName"></div><div id="pClass"></div></div><button class="close" data-close="panel">✕</button></div>
+  <div id="pBody" class="sheetBody"></div>
+  <div class="sheetBtns"><button id="pGo" class="primary">Лететь сюда</button><button id="pMore">Ещё</button></div>
+</div>
+
+<div id="searchPanel" class="sheet hidden">
+  <div class="sheetHead"><input id="sInput" type="search" placeholder="Имя, «Марс», «Сириус» или код звезды" autocomplete="off"><button class="close" data-close="searchPanel">✕</button></div>
+  <div class="chips" id="sChips"></div>
+  <div id="sResults" class="sheetBody"></div>
+</div>
+
+<div id="timePanel" class="sheet hidden">
+  <div class="sheetHead"><div><div>Время</div><div id="tDate" class="mono"></div></div><button class="close" data-close="timePanel">✕</button></div>
+  <div class="grid" id="tBtns"></div>
+</div>
+
+<div id="settingsPanel" class="sheet hidden">
+  <div class="sheetHead"><div>Настройки</div><button class="close" data-close="settingsPanel">✕</button></div>
+  <div class="sheetBody" id="setBody"></div>
+</div>
+
+<div id="mapPanel" class="full hidden">
+  <canvas id="mapCanvas"></canvas>
+  <div class="mapTop"><div id="mapTitle">Карта галактики</div><button class="close" data-close="mapPanel">✕</button></div>
+  <div class="mapBtns"><button id="mapZoomIn">+</button><button id="mapZoomOut">−</button><button id="mapCenter">⊙</button><button id="mapMode">Вселенная</button></div>
+  <div id="mapInfo"></div>
+</div>
+
+<div id="toast"></div>
+<div id="loading"><div class="logo">БЕЗБРЕЖЬЕ</div><div class="sub">симулятор Вселенной</div><div id="loadMsg">загрузка…</div></div>
+<script src="app.js"></script>
+</body>
+</html>
