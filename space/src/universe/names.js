@@ -26,3 +26,10 @@ export function properName(seed, minSyl = 2, maxSyl = 3) {
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
 export const roman = (i) => ROMAN[i] || String(i + 1);
 export const planetLetter = (i) => 'bcdefghijklmnopqrstuvwxyz'[i] || String(i);
+
+// имя процедурной галактики: только у части — собственное, остальные по каталожному номеру
+export function galaxyName(seed) {
+  const s = seed >>> 0;
+  if (s % 5 === 0) return 'Галактика ' + properName(s ^ 0x9a1, 2, 3);
+  return null;
+}

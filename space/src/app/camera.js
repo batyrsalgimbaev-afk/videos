@@ -144,7 +144,7 @@ export class CameraRig {
     this.landed = false;
     const tp = target.getUPos();
     const d0 = Math.max(1, this.pos.distTo(tp) - target.radius);
-    const arrive = target.arrive ?? target.radius * 2.5;
+    const arrive = Math.max(1, target.arrive ?? target.radius * 2.5);
     const d1 = Math.min(arrive, d0);
     const T = Math.min(14, Math.max(2.5, 1.8 + 0.45 * Math.log(Math.max(1, d0 / Math.max(d1, 1)))));
     this._qWorld(this.qW);

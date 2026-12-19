@@ -2,10 +2,11 @@
 import { RNG, hashOf } from '../core/rng.js';
 import { UPos } from '../core/upos.js';
 import { LY } from '../core/const.js';
-import { getPools, evolveStar, describeStar, tempToRGB, BAND_EDGES, NBANDS, DARK_BAND } from './starphys.js';
+import { getPools, evolveStar, describeStar, tempToRGB, BAND_EDGES, NBANDS, DARK_BAND, bhHasDisk, bhDiskLum } from './starphys.js';
 import { properName } from './names.js';
 import { m3mul } from '../core/frames.js';
 
+const STAR_BUDGET = 90000, CELL_CAP = 2500;
 // типичная светимость полосы
 const BAND_L = [];
 for (let k = 0; k < NBANDS; k++) {
@@ -58,11 +59,12 @@ export class StarCatalog {
     if (!this.gal) return false;
     const n = this.gal.density(cam.x, cam.y, cam.z);
     const densF = Math.cbrt(Math.max(1, n / 0.004));
+    this._budgetRadii(cam, densF);
     let changed = false;
     for (let k = 0; k < NBANDS; k++) {
       const s = this.cellSize[k];
       const cx = Math.floor(cam.x / s), cy = Math.floor(cam.y / s), cz = Math.floor(cam.z / s);
-      const rc = Math.ceil(this.bandRadius(k, densF) / s);
+      const rc = Math.ceil(this.bandR[k] / s);
       const c = this.centers[k];
       if (!c || c[0] !== cx || c[1] !== cy || c[2] !== cz || this.radCells[k] !== rc) {
         this.centers[k] = [cx, cy, cz];
@@ -70,8 +72,52 @@ export class StarCatalog {
         changed = true;
       }
     }
-    if (changed) this._rebuild(cam, densF);
+    // в плотных областях сферы полос меньше ячеек — перестраиваем по смещению
+    let minF = Infinity;
+    for (let k = 0; k < NBANDS; k++) if (this.filtered[k]) minF = Math.min(minF, this.bandR[k]);
+    const lc = this._lastCam;
+    if (minF < Infinity && lc && Math.hypot(cam.x - lc.x, cam.y - lc.y, cam.z - lc.z) > minF * 0.25) changed = true;
+    if (changed) { this._rebuild(cam, densF); this._lastCam = { x: cam.x, y: cam.y, z: cam.z }; }
     return changed;
+  }
+  // радиусы полос с общим бюджетом числа звёзд: в очень плотных областях (ядро галактики)
+  // сферы полос сжимаются так, чтобы сумма не превышала STAR_BUDGET (ближайшие звёзды сохраняются)
+  _budgetRadii(cam, densF) {
+    const gal = this.gal;
+    const n = gal.density(cam.x, cam.y, cam.z);
+    const pop = gal.pop, P = this.pools;
+    const R = [], dens = [], est = [];
+    let total = 0;
+    for (let k = 0; k < NBANDS; k++) {
+      const f = P.young.frac[k] * pop.y + P.disk.frac[k] * pop.d + P.old.frac[k] * pop.o;
+      const s = this.cellSize[k];
+      const nk = Math.min(n * f, CELL_CAP / (s * s * s)); // ячейки ограничены CELL_CAP
+      const r = this.bandRadius(k, densF);
+      R.push(r); dens.push(nk);
+      const e = nk * 4.19 * Math.pow(r + s * 0.5, 3);
+      est.push(e); total += e;
+    }
+    this.bandR = this.bandR || new Array(NBANDS);
+    this.filtered = this.filtered || new Array(NBANDS);
+    if (total <= STAR_BUDGET) {
+      for (let k = 0; k < NBANDS; k++) { this.bandR[k] = R[k]; this.filtered[k] = false; }
+      return;
+    }
+    // общий предел на полосу B: Σ min(e_k, B) = STAR_BUDGET
+    const sorted = est.slice().sort((a, b) => a - b);
+    let rest = STAR_BUDGET, B = 0;
+    for (let i = 0; i < sorted.length; i++) {
+      const left = sorted.length - i;
+      if (sorted[i] * left <= rest) rest -= sorted[i];
+      else { B = rest / left; break; }
+    }
+    for (let k = 0; k < NBANDS; k++) {
+      if (B > 0 && est[k] > B) {
+        // радиус, внутри которого в среднем B звёзд
+        this.bandR[k] = Math.max(0.5, Math.cbrt(B / (dens[k] * 4.19)));
+        this.filtered[k] = true;
+      } else { this.bandR[k] = R[k]; this.filtered[k] = false; }
+    }
   }
   _rebuild(cam, densF) {
     const list = [];
@@ -80,8 +126,9 @@ export class StarCatalog {
       const s = this.cellSize[k];
       const [cx, cy, cz] = this.centers[k];
       const rc = this.radCells[k];
-      const R = this.bandRadius(k, densF);
+      const R = this.bandR[k];
       const R2 = (R + s) * (R + s);
+      const filt = this.filtered[k], Rf2 = R * R;
       for (let x = cx - rc; x <= cx + rc; x++) for (let y = cy - rc; y <= cy + rc; y++) for (let z = cz - rc; z <= cz + rc; z++) {
         const dx = (x + 0.5) * s - cam.x, dy = (y + 0.5) * s - cam.y, dz = (z + 0.5) * s - cam.z;
         if (dx * dx + dy * dy + dz * dz > R2) continue;
@@ -89,7 +136,9 @@ export class StarCatalog {
         keep.add(key);
         let cell = this.cache.get(key);
         if (!cell) { cell = this.genCell(k, x, y, z); this.cache.set(key, cell); }
-        for (const st of cell) list.push(st);
+        if (filt) {
+          for (const st of cell) { const ex = st.lx - cam.x, ey = st.ly - cam.y, ez = st.lz - cam.z; if (ex * ex + ey * ey + ez * ez <= Rf2) list.push(st); }
+        } else for (const st of cell) list.push(st);
       }
     }
     if (this.cache.size > keep.size * 2 + 5000) {
@@ -110,7 +159,7 @@ export class StarCatalog {
     const lam = n * s * s * s * (fy + fd + fo);
     if (lam < 1e-7) return EMPTY;
     const rng = new RNG(hashOf(gal.seed, k, cx, cy, cz));
-    const cnt = rng.poisson(lam);
+    const cnt = Math.min(CELL_CAP, rng.poisson(lam));
     if (!cnt) return EMPTY;
     const out = [];
     const ft = fy + fd + fo;
@@ -138,8 +187,8 @@ export class StarCatalog {
     const id = `${gal.id}|${k}|${cx}|${cy}|${cz}|${i}`;
     return {
       id, gal, band: k, lx: x, ly: y, lz: z, wx: c.x + w.x, wy: c.y + w.y, wz: c.z + w.z, phys, seed,
-      col: phys.kind === 'blackhole' ? [0, 0, 0] : tempToRGB(phys.temp),
-      vis: phys.kind === 'blackhole' ? 0 : phys.lum,
+      col: phys.kind === 'blackhole' ? (bhHasDisk(seed) ? tempToRGB(8000) : [0, 0, 0]) : tempToRGB(phys.temp),
+      vis: phys.kind === 'blackhole' ? (bhHasDisk(seed) ? bhDiskLum(phys.mass) : 0) : phys.lum,
       _name: null, code: `${gal.code} ${k}:${cx}:${cy}:${cz}:${i}`,
     };
   }

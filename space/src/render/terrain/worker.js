@@ -7,6 +7,25 @@ self.onmessage = (e) => {
   if (m.type === 'chunk') {
     const r = buildChunk(m.params, m.face, m.level, m.ix, m.iy, m.N);
     self.postMessage({ type: 'chunk', id: m.id, r }, [r.pos.buffer, r.nor.buffer, r.col.buffer, r.aux.buffer, r.dpos.buffer, r.hgrid.buffer]);
+  } else if (m.type === 'galimg') {
+    // изображение галактики для дальнего вида: RGBA8 с гамма-кодированием
+    const g = new GalaxyModel(m.params);
+    if (m.norm) g._norm = m.norm;
+    const N = m.N;
+    const img = g.faceOnImage(N, g.radius * 1.3);
+    const tmp = [];
+    for (let i = 0; i < N * N; i += 3) tmp.push(img[i * 3] + img[i * 3 + 1] + img[i * 3 + 2]);
+    tmp.sort((a, b) => a - b);
+    const mx = Math.max(1e-12, tmp[Math.floor(tmp.length * 0.995)] / 3);
+    const out = new Uint8Array(N * N * 4);
+    for (let o = 0; o < N * N; o++) {
+      for (let j = 0; j < 3; j++) {
+        const v = 1 - Math.exp(-img[o * 3 + j] / mx * 0.9);
+        out[o * 4 + j] = Math.round(255 * Math.pow(v, 1 / 2.2));
+      }
+      out[o * 4 + 3] = 255;
+    }
+    self.postMessage({ type: 'galimg', id: m.id, rgba: out, N }, [out.buffer]);
   } else if (m.type === 'galaxy') {
     const g = new GalaxyModel(m.params);
     const s = g.sampleParticles(m.nStars, m.nGlow, m.nDust);

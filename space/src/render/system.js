@@ -49,6 +49,7 @@ export class SystemRenderer {
     this.labels.length = 0;
     this.dots.begin();
     this.atmoTarget = null;
+    this.bh = null;
     if (!sys) { this.dots.end(); return; }
     const camQ = ctx.camQuat;
     _qi.copy(camQ).invert();
@@ -74,6 +75,9 @@ export class SystemRenderer {
       }
     }
     if (focus && focusScore < 0.05) focus = null;
+    // ближайшая чёрная дыра — для прохода линзирования
+    this.bh = null;
+    for (const b of sys.bodies) if (b.kind === 'blackhole' && (!this.bh || b._dist < this.bh._dist)) this.bh = b;
     this.focus = focus;
     for (const b of sys.bodies) {
       const rx = b._rel.x, ry = b._rel.y, rz = b._rel.z, d = b._dist, ppx = b._px;

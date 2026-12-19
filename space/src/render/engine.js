@@ -23,9 +23,9 @@ void main() {
 }`;
 
 export const PRESETS = {
-  low: { name: 'Низкое', dprCap: 1.0, scale: 0.8, terrainN: 16, lodFactor: 0.7, maxChunks: 300, atmoSteps: 8, bloom: true, bloomLevels: 4, cube: 256, stars: 0.55, galStars: 14000, galGlow: 1500, galDust: 1500, detail: 0.6, rays: 0.0, bhSteps: 60, clouds: true },
-  medium: { name: 'Среднее', dprCap: 1.5, scale: 1.0, terrainN: 24, lodFactor: 0.9, maxChunks: 450, atmoSteps: 12, bloom: true, bloomLevels: 5, cube: 512, stars: 0.8, galStars: 26000, galGlow: 2500, galDust: 2500, detail: 1, rays: 0.6, bhSteps: 90, clouds: true },
-  high: { name: 'Высокое', dprCap: 2.0, scale: 1.0, terrainN: 32, lodFactor: 1.1, maxChunks: 700, atmoSteps: 16, bloom: true, bloomLevels: 6, cube: 768, stars: 1.0, galStars: 45000, galGlow: 4000, galDust: 4000, detail: 1, rays: 1.0, bhSteps: 140, clouds: true },
+  low: { name: 'Низкое', dprCap: 1.0, scale: 0.8, terrainN: 16, lodFactor: 0.7, maxChunks: 300, atmoSteps: 8, bloom: true, bloomLevels: 4, cube: 256, stars: 0.55, galStars: 14000, galGlow: 1500, galDust: 1500, detail: 0.6, rays: 0.0, bhSteps: 60, nebSteps: 24, nebOct: 3, clouds: true },
+  medium: { name: 'Среднее', dprCap: 1.5, scale: 1.0, terrainN: 24, lodFactor: 0.9, maxChunks: 450, atmoSteps: 12, bloom: true, bloomLevels: 5, cube: 512, stars: 0.8, galStars: 26000, galGlow: 2500, galDust: 2500, detail: 1, rays: 0.6, bhSteps: 90, nebSteps: 40, nebOct: 4, clouds: true },
+  high: { name: 'Высокое', dprCap: 2.0, scale: 1.0, terrainN: 32, lodFactor: 1.1, maxChunks: 700, atmoSteps: 16, bloom: true, bloomLevels: 6, cube: 768, stars: 1.0, galStars: 45000, galGlow: 4000, galDust: 4000, detail: 1, rays: 1.0, bhSteps: 140, nebSteps: 60, nebOct: 5, clouds: true },
 };
 
 export class Engine {
@@ -82,6 +82,7 @@ export class Engine {
       const content = this.sky.content;
       this.sky = new SkyCube(q.cube, this.hdrType);
       this.sky.setContent(content);
+      if (this.skyExtra) this.sky.scene.add(this.skyExtra);
       this.sky.request();
     }
     this.resize(true);

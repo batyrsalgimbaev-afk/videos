@@ -182,3 +182,7 @@ export function getPools() {
   }
   return pools;
 }
+
+// Аккреционный диск у чёрной дыры (детерминированно по зерну) и его светимость (L☉)
+export function bhHasDisk(seed) { return ((Math.imul(seed >>> 0, 2654435761) >>> 0) % 100) < 85; }
+export function bhDiskLum(massSun, acc = 0.6) { return 300 * Math.sqrt(massSun) * acc; }

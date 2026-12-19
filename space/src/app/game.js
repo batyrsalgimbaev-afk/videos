@@ -7,11 +7,16 @@ import { UPos } from '../core/upos.js';
 import { LY, AU, L_SUN, R_SUN, M_SUN, G, C, DAY, YEAR, R_EARTH } from '../core/const.js';
 import { m3mulT } from '../core/frames.js';
 import { makeMilkyWay, makeRealStars } from '../universe/universe.js';
+import { Cosmos } from '../universe/cosmos.js';
+import { GalaxyImpostors } from '../render/galaxies.js';
+import { Nebulae } from '../universe/nebulae.js';
+import { NebulaRenderer } from '../render/nebula.js';
 import { StarCatalog, starName, starInfo, starUPos } from '../universe/catalog.js';
 import { buildSolarSystem } from '../universe/solar.js';
 import { generateSystem } from '../universe/planetgen.js';
-import { tempToRGB } from '../universe/starphys.js';
+import { tempToRGB, bhHasDisk, bhDiskLum } from '../universe/starphys.js';
 import { SystemRenderer } from '../render/system.js';
+import { BlackHolePass } from '../render/blackhole.js';
 import { GalaxyParticles } from '../render/galaxyview.js';
 import { CameraRig } from './camera.js';
 import { Input } from './input.js';
@@ -23,8 +28,9 @@ import { fmtDist, fmtSpeed, fmtMass, fmtRadius, fmtTime, fmtTemp, fmtNum } from 
 const DEFAULTS = { preset: 'medium', adaptive: true, fpsTarget: 45, orbits: true, labels: true, limiter: true, clouds: true, showFps: false, sens: 1 };
 const KIND_RU = { star: 'Звезда', planet: 'Планета', dwarf: 'Карликовая планета', moon: 'Спутник', whitedwarf: 'Белый карлик', neutron: 'Нейтронная звезда', blackhole: 'Чёрная дыра' };
 const _q = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _v = new THREE.Vector3(), _m3 = new THREE.Matrix3(), _m4 = new THREE.Matrix4();
-const _p = { x: 0, y: 0 }, _t = { x: 0, y: 0, z: 0 };
+const _p = { x: 0, y: 0 }, _t = { x: 0, y: 0, z: 0 }, _qInv = new THREE.Quaternion();
 const MAX_SPEED = 1e7 * LY;
+const GAL_POINT_K = 3e-8, GAL_QUAD_K = 0.35, NEB_K = 0.4;
 
 function galParams(g) {
   const keys = ['id', 'code', 'name', 'type', 'seed', 'radius', 'Rd', 'zd', 'arms', 'pitch', 'armSharp', 'armStrength', 'armPhase', 'bulgeR', 'bulge', 'barLen', 'barAngle', 'axes', 'blobs', 'n0', 'sbh', 'youngBias', 'oldBias', 'dust', 'normAt', 'rot'];
@@ -59,6 +65,17 @@ export class Game {
       r.lx = l.x; r.ly = l.y; r.lz = l.z;
       exclude.push({ x: l.x, y: l.y, z: l.z, r: r === this.sunRec ? 9 : 1.5 });
     }
+    this._mwExclude = exclude;
+    this.cosmos = new Cosmos(this.mw);
+    this.galDesc = this.cosmos.mwDesc;
+    this.galModel = this.mw;
+    this.impostors = new GalaxyImpostors();
+    this.engine.skyExtra = this.impostors.group;
+    this.engine.sky.scene.add(this.impostors.group);
+    this.galList = null; this.galListAt = null; this._galTexPending = 0;
+    this.nebulae = new Nebulae();
+    this.nebulae.setGalaxy(this.mw);
+    this.nebR = new NebulaRenderer(this.engine.bgScene);
     this.catalog = new StarCatalog();
     this.catalog.setGalaxy(this.mw, this.realStars, exclude);
     this.catalog.setQuality(this.engine.quality.stars);
@@ -159,9 +176,10 @@ export class Game {
   // ---------- частицы галактики для фона
   _requestGalaxy() {
     const q = this.engine.quality;
-    const gal = this.mw;
+    const gal = this.galModel;
     this._galReq = (this._galReq || 0) + 1;
     const req = this._galReq;
+    if (!gal) { if (this.galParticles) { this.engine.sky.setContent(null); this.galParticles.dispose(); this.galParticles = null; } this.cubeAt = null; return; }
     this.pool.submit({ type: 'galaxy', params: galParams(gal), nStars: q.galStars, nGlow: q.galGlow, nDust: q.galDust, imgN: 640 }, -1000, (d) => {
       if (req !== this._galReq) return;
       if (this.galParticles) this.galParticles.dispose();
@@ -174,22 +192,110 @@ export class Game {
   }
   _updateSky() {
     const sky = this.engine.sky;
-    if (!this.galParticles) return;
-    const cl = this.camLocal;
-    if (!this.cubeAt) { this.cubePending = { ...cl }; sky.request(); this.cubeAt = { ...cl }; this._cubeFull = true; }
+    if (this.galModel && !this.galParticles) return;
+    const c = this.camLY;
+    if (!this.cubeAt) { this.cubePending = { ...c, local: { ...this.camLocal } }; sky.request(); this.cubeAt = { ...c }; this._cubeFull = true; }
     else {
-      const dc = Math.hypot(cl.x - this.cubeAt.x, cl.y - this.cubeAt.y, cl.z - this.cubeAt.z);
-      const rc = Math.hypot(cl.x, cl.y, cl.z);
-      if (dc > Math.max(25, rc * 0.01) && sky.face >= 6) { this.cubePending = { ...cl }; sky.request(); this.cubeAt = { ...cl }; }
+      const dc = Math.hypot(c.x - this.cubeAt.x, c.y - this.cubeAt.y, c.z - this.cubeAt.z);
+      const rc = this._skyRefD || 1e9;
+      if (dc > Math.max(25, rc * 0.01) && sky.face >= 6) { this.cubePending = { ...c, local: { ...this.camLocal } }; sky.request(); this.cubeAt = { ...c }; }
     }
     const faces = this._cubeFull || !sky.ready ? 6 : 1;
     const done = sky.step(this.engine.renderer, faces, (f) => {
       if (f === 0) {
-        const fade = this.catalog.cap * 0.75;
-        this.galParticles.setUniforms(this.cubePending, sky.size / 2, 1.0, fade, 1);
+        // снаружи текущей галактики — плавный переход от частиц к изображению
+        const t = this._outsideK(this.cubePending.local);
+        if (this.galParticles) this.galParticles.setUniforms(this.cubePending.local, sky.size / 2, 1.0 - 0.85 * t, this.catalog.cap * 0.75, 1);
+        const want = this.impostors.update(this.cubePending, sky.size / 2, GAL_POINT_K, GAL_QUAD_K, this.galDesc, t);
+        for (const g of want) this._requestGalImage(g);
       }
     });
     if (done) this._cubeFull = false;
+  }
+  // 0 — внутри диска галактики, 1 — вид снаружи
+  _outsideK(l) {
+    const g = this.galModel;
+    if (!g || !l) return 0;
+    const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const r = Math.hypot(l.x, l.y, l.z);
+    if (g.type === 'spiral') return Math.max(sm(g.zd * 2, g.zd * 9, Math.abs(l.y)), sm(g.radius * 0.95, g.radius * 1.35, Math.hypot(l.x, l.z)));
+    return sm(g.radius * 0.7, g.radius * 1.4, r);
+  }
+  // ---------- галактики Вселенной
+  _requestGalImage(g) {
+    if (this._galTexPending >= 2 || this._galTexReq?.has(g.id)) return;
+    this._galTexReq = this._galTexReq || new Set();
+    this._galTexReq.add(g.id);
+    this._galTexPending++;
+    const m = this.cosmos.model(g);
+    const N = this.engine.quality.cube >= 768 ? 256 : 128;
+    this.pool.submit({ type: 'galimg', params: galParams(m), norm: m._norm, N }, -500, (d) => {
+      this._galTexPending--;
+      this._galTexReq.delete(g.id);
+      this.impostors.addTexture(g.id, d.rgba, d.N);
+      this.cubeAt = this.cubeAt ? { ...this.cubeAt, x: this.cubeAt.x + 1e9 } : null; // перерисовать небо
+    });
+  }
+  _updateGalaxies(force) {
+    const c = this.camLY;
+    // список ближайших галактик (обновляется при заметном смещении)
+    if (force || !this.galListAt || Math.hypot(c.x - this.galListAt.x, c.y - this.galListAt.y, c.z - this.galListAt.z) > 1.5e6) {
+      this.galListAt = { ...c };
+      this.galAll = this.cosmos.around(c, 30e6);
+      for (const g of this.cosmos.real) if (!this.galAll.includes(g)) this.galAll.push(g);
+      this._setImpostorList();
+    }
+    // текущая галактика (внутри 1.6 радиуса, выход — за 1.8)
+    let cur = this.galDesc, best = null, bestS = 1.6, nearD = Infinity;
+    for (const g of this.galAll) {
+      const d = Math.hypot(g.x - c.x, g.y - c.y, g.z - c.z);
+      nearD = Math.min(nearD, Math.max(d - g.radius, g.radius * 0.2));
+      const sc = d / g.radius;
+      if (sc < bestS) { bestS = sc; best = g; }
+    }
+    if (cur) {
+      const d = Math.hypot(cur.x - c.x, cur.y - c.y, cur.z - c.z);
+      if (d < cur.radius * 1.8 && (!best || best === cur || d / cur.radius < 1.2)) best = cur;
+    }
+    this._skyRefD = nearD;
+    if (best !== cur) this._switchGalaxy(best);
+  }
+  _setImpostorList() {
+    const list = this.galAll.filter((g) => g !== this.galDesc);
+    this.impostors.setList(list, this.galListAt);
+    this.cubeAt = null;
+  }
+  _switchGalaxy(desc) {
+    const prev = this.galDesc;
+    this.galDesc = desc;
+    this.galModel = desc ? this.cosmos.model(desc) : null;
+    if (desc === this.cosmos.mwDesc) this.catalog.setGalaxy(this.mw, this.realStars, this._mwExclude);
+    else if (desc) {
+      const extra = [];
+      if (desc.sbh > 0) extra.push(this._smbhRec(desc));
+      this.catalog.setGalaxy(this.galModel, extra, []);
+    } else this.catalog.setGalaxy(null, [], []);
+    this.catalog.setQuality(this.engine.quality.stars);
+    this.nebulae.setGalaxy(this.galModel);
+    if (this.galParticles) { this.engine.sky.setContent(null); this.galParticles.dispose(); this.galParticles = null; }
+    this._requestGalaxy();
+    this._setImpostorList();
+    this.sfVersion = -1;
+    if (this.galModel) this.galModel.toLocal(this.cam.pos, this.camLocal);
+    if (desc) this.ui.toast(`${desc.name}: ${desc.cls.toLowerCase()}`);
+    else if (prev) this.ui.toast(`Вы покинули галактику ${prev.name}. Межгалактическое пространство.`);
+  }
+  // сверхмассивная чёрная дыра в центре галактики
+  _smbhRec(desc) {
+    const M = desc.sbh;
+    let seed = (desc.seed ^ 0xb1ac) >>> 0;
+    while (!bhHasDisk(seed)) seed = (seed + 1) >>> 0;
+    return {
+      id: 'smbh:' + desc.id, name: `Центральная чёрная дыра (${desc.name})`, code: 'ЧД ' + desc.code, real: true, gal: this.galModel,
+      wx: desc.x, wy: desc.y, wz: desc.z, lx: 0, ly: 0, lz: 0,
+      phys: { kind: 'blackhole', mass: M, lum: 0, radius: 2 * G * M * M_SUN / (C * C) / R_SUN, temp: 0, stage: 'bh', age: 1e10 },
+      spec: 'BH', cls: 'Сверхмассивная чёрная дыра', col: tempToRGB(8000), vis: bhDiskLum(M), seed, band: -1,
+    };
   }
   // ---------- звёздные системы
   getSystem(rec) {
@@ -255,8 +361,8 @@ export class Game {
     for (const e of cam.events.splice(0)) this._camEvent(e);
     // положение в Галактике
     cam.pos.toLY(this.camLY);
-    this.mw.toLocal(cam.pos, this.camLocal);
-    this.catalog.update(this.camLocal);
+    if (this.frameN % 10 === 1 || !this.galAll) this._updateGalaxies();
+    if (this.galModel) { this.galModel.toLocal(cam.pos, this.camLocal); this.catalog.update(this.camLocal); }
     if (this.frameN % 3 === 0 || !this.system) this._updateSystem();
     // звёздное небо
     const e = this.engine;
@@ -283,6 +389,11 @@ export class Game {
     sf.uPx.value = Math.max(1, e.h / 900);
     if (this.sfOrigin) sf.uCam.value.set(this.camLY.x - this.sfOrigin.x, this.camLY.y - this.sfOrigin.y, this.camLY.z - this.sfOrigin.z);
     e.skyMat.uniforms.uI.value = 1.0 * adapt * (1 - 0.99 * day);
+    // туманности
+    if (this.galModel) {
+      const nl = this.nebulae.update(this.camLocal, this.camLY);
+      this.nebR.update(nl, this.camLY, px, NEB_K * adapt * (1 - 0.995 * day), e.quality.nebSteps, e.quality.nebOct);
+    } else this.nebR.hideAll();
     // система
     const q = e.quality;
     this.sysRender.quality = q;
@@ -294,6 +405,7 @@ export class Game {
     this.timeJump = false;
     // атмосфера
     const atmoOn = this._setupAtmosphere();
+    this._setupBlackHole(px, adapt);
     e.time = now / 1000;
     e.render({ atmo: atmoOn });
     // подписи
@@ -333,6 +445,40 @@ export class Game {
     const hk = Math.min(1, Math.exp(-Math.max(0, alt) / b.atmo.H) * 6);
     this._sunEl = el; this._airK = thick * hk;
     return Math.min(1, Math.max(0, (el + 0.12) / 0.22)) * thick * hk;
+  }
+  // линзирование и аккреционный диск ближайшей чёрной дыры
+  _setupBlackHole(px, adapt) {
+    const e = this.engine;
+    if (!this.bhPass) { this.bhPass = new BlackHolePass(); e.extraPasses.push(this.bhPass); }
+    const p = this.bhPass;
+    const b = this.sysRender.bh;
+    p.active = false;
+    if (!b) return;
+    const Rs = b.radius, d = b._dist;
+    const bh = b.bh || {};
+    const Rmax = 40;
+    const outer = Math.max(Rmax, bh.disk ? bh.diskOut * 1.2 : 0);
+    // заметно ли? (угловой размер зоны линзирования в пикселях)
+    if ((outer * Rs / d) * px < 1.5) return;
+    p.active = true;
+    const u = p.uniforms;
+    _v.set(b._rel.x, b._rel.y, b._rel.z).applyQuaternion(_qInv.copy(this.cam.qW).invert()).multiplyScalar(1 / Rs);
+    u.uBH.value.copy(_v);
+    u.uRs.value = Rs;
+    u.uRmax.value = Rmax;
+    const o = b.orient;
+    u.uDiskN.value.set(o[1], o[4], o[7]).applyQuaternion(_qInv).normalize();
+    u.uDiskX.value.set(o[0], o[3], o[6]).applyQuaternion(_qInv).normalize();
+    u.uDiskOn.value = bh.disk ? 1 : 0;
+    u.uDiskIn.value = bh.diskIn || 3; u.uDiskOut.value = bh.diskOut || 20;
+    u.uDiskT.value = bh.diskT || 8000;
+    u.uDiskI.value = 2.5 / this.exposure * 0.45;
+    u.uSpin.value = bh.spinDir || 1;
+    u.uTime.value = (performance.now() / 1000) % 10000;
+    u.uSteps.value = e.quality.bhSteps;
+    u.tSky.value = e.sky.texture;
+    u.uSkyOn.value = e.sky.ready ? 1 : 0;
+    u.uSkyI.value = e.skyMat.uniforms.uI.value;
   }
   _setupAtmosphere() {
     const tgt = this.sysRender.atmoTarget;
@@ -417,7 +563,7 @@ export class Game {
       if (v) {
         if (ov.project(v.x, v.y, v.z, _p) && ov.onScreen(_p)) {
           ov.brackets(_p.x, _p.y, v.r * ratio);
-          if (!showLabels || sel.type === 'star') ov.label(_p.x, _p.y, this._selName(sel), { r: v.r * ratio + 6, color: '#ffcf96', force: true, ring: false, sub: fmtDist(v.d) });
+          if (!showLabels || sel.type !== 'body') ov.label(_p.x, _p.y, this._selName(sel), { r: v.r * ratio + 6, color: '#ffcf96', force: true, ring: false, sub: fmtDist(v.d) });
         } else ov.edgeArrow(v.x, v.y, v.z, this._selName(sel));
       }
     }
@@ -447,7 +593,7 @@ export class Game {
     const thr = 0.002;
     this.starLabels = best.filter((b) => b.I > thr || b.s.real).map((b) => b.s);
   }
-  _selName(sel) { return sel.type === 'body' ? sel.body.name : starName(sel.rec); }
+  _selName(sel) { return sel.type === 'body' ? sel.body.name : sel.type === 'galaxy' ? sel.gal.name : sel.type === 'nebula' ? sel.neb.name : starName(sel.rec); }
   // положение выбранного объекта в осях вида: {x,y,z, r (px рендера), d (м)}
   _selView(sel) {
     if (sel.type === 'body') {
@@ -462,6 +608,20 @@ export class Game {
       }
       const v = this._viewDir(b._rel.x, b._rel.y, b._rel.z);
       return { x: v.x, y: v.y, z: v.z, r: b._px || 0, d: b._dist };
+    }
+    if (sel.type === 'nebula') {
+      const n = sel.neb, c = this.camLY;
+      const dx = n.x - c.x, dy = n.y - c.y, dz = n.z - c.z;
+      const d = Math.hypot(dx, dy, dz);
+      const v = this._viewDir(dx, dy, dz);
+      return { x: v.x, y: v.y, z: v.z, r: Math.max(2, n.radius / d * this.engine.pxPerRad), d: d * LY };
+    }
+    if (sel.type === 'galaxy') {
+      const g = sel.gal, c = this.camLY;
+      const dx = g.x - c.x, dy = g.y - c.y, dz = g.z - c.z;
+      const d = Math.hypot(dx, dy, dz);
+      const v = this._viewDir(dx, dy, dz);
+      return { x: v.x, y: v.y, z: v.z, r: Math.max(2, g.radius / d * this.engine.pxPerRad), d: d * LY };
     }
     const s = sel.rec;
     const p = starUPos(s).sub(this.cam.pos, {});
@@ -509,6 +669,29 @@ export class Game {
       const sc = dd - Math.min(10, 3 * Math.log10(1 + I * 10));
       if (sc < bestS) { bestS = sc; best = { type: 'star', rec: s }; }
     }
+    // туманности и галактики — если тап внутри их видимого диска
+    if (!best) {
+      let bn = null, bs = Infinity;
+      for (const it of this.nebR.items) {
+        const n = it.neb; if (!n) continue;
+        const dx = n.x - c.x, dy = n.y - c.y, dz = n.z - c.z, d = Math.hypot(dx, dy, dz);
+        const v = this._viewDir(dx, dy, dz);
+        if (!ov.project(v.x, v.y, v.z, _p)) continue;
+        const r = Math.max(14, n.radius / d * this.engine.pxPerRad * ratio * 0.8);
+        const dd = Math.hypot(_p.x - x, _p.y - y);
+        if (dd < r && dd / r < bs) { bs = dd / r; bn = { type: 'nebula', neb: n }; }
+      }
+      for (const q of this.impostors.quads) {
+        const g = q.gal; if (!g || !q.mesh.visible) continue;
+        const dx = g.x - c.x, dy = g.y - c.y, dz = g.z - c.z, d = Math.hypot(dx, dy, dz);
+        const v = this._viewDir(dx, dy, dz);
+        if (!ov.project(v.x, v.y, v.z, _p)) continue;
+        const r = Math.max(14, g.radius / d * this.engine.pxPerRad * ratio * 0.7);
+        const dd = Math.hypot(_p.x - x, _p.y - y);
+        if (dd < r && dd / r < bs) { bs = dd / r; bn = { type: 'galaxy', gal: g }; }
+      }
+      best = bn;
+    }
     if (best) this.select(best);
     else if (this.ui.open === 'panel') this.ui.close('panel');
   }
@@ -523,9 +706,40 @@ export class Game {
   selectedPanelClosed() { /* выбор сохраняется, панель можно открыть повторным тапом */ }
   objectInfo(sel) {
     if (sel.type === 'star') return this._starInfo(sel.rec);
+    if (sel.type === 'galaxy') return this._galInfo(sel.gal);
+    if (sel.type === 'nebula') return this._nebInfo(sel.neb);
     return this._bodyInfo(sel.body);
   }
   _distTo(up) { return this.cam.pos.distTo(up); }
+  _nebInfo(n) {
+    const c = this.camLY;
+    const d = Math.hypot(n.x - c.x, n.y - c.y, n.z - c.z);
+    const rows = [['Расстояние', d < n.radius ? 'вы внутри' : fmtDist(d * LY)], ['Диаметр', fmtDist(n.radius * 2 * LY)]];
+    const notes = {
+      emission: 'Облако водорода, ионизованное горячими молодыми звёздами: красное свечение H-альфа и сине-зелёное — кислорода.',
+      reflection: 'Пыль, отражающая свет соседних звёзд, — поэтому голубая.',
+      dark: 'Плотное облако пыли и газа, заслоняющее звёзды позади.',
+      planetary: 'Сброшенная оболочка умирающей звезды; в центре — белый карлик.',
+      snr: 'Расширяющаяся оболочка после взрыва сверхновой.',
+    };
+    const mass = n.type === 'emission' ? Math.pow(n.radius, 2) * 8 : n.type === 'dark' ? Math.pow(n.radius, 2) * 15 : n.type === 'reflection' ? n.radius * 30 : n.type === 'planetary' ? 0.3 : 5;
+    rows.push(['Масса газа', `≈ ${fmtNum(mass, mass < 10 ? 1 : 0)} M☉`]);
+    if (n.real) rows.push(['Данные', 'реальные координаты и расстояние']);
+    return { name: n.name, cls: n.cls, rows, note: notes[n.type], goText: 'Лететь сюда' };
+  }
+  _galInfo(g) {
+    const c = this.camLY;
+    const d = Math.hypot(g.x - c.x, g.y - c.y, g.z - c.z);
+    const rows = [['Расстояние', fmtDist(d * LY)], ['Диаметр', fmtDist(g.radius * 2 * LY)]];
+    const mass = g.lum * (g.type === 'elliptical' ? 8 : g.type === 'irregular' ? 3 : 5) * 6;
+    rows.push(['Масса (с тёмной материей)', `≈ ${fmtNum(mass / 1e9, 0)} млрд M☉`]);
+    rows.push(['Звёзд', `≈ ${fmtNum(g.lum / 0.6 / 1e9, 0)} млрд`]);
+    rows.push(['Светимость', `${fmtNum(g.lum / 1e9, 1)} млрд L☉`]);
+    if (g.sbh > 0) rows.push(['Центральная чёрная дыра', fmtMass(g.sbh * M_SUN)]);
+    if (g.real && g.id !== 'mw') rows.push(['Данные', 'реальные координаты и расстояние']);
+    const inside = g === this.galDesc;
+    return { name: g.name, cls: g.cls + (inside ? ' · вы здесь' : ''), rows, noGo: inside, goText: 'Лететь сюда' };
+  }
   _starInfo(rec) {
     const p = rec.phys;
     const info = starInfo(rec);
@@ -610,6 +824,17 @@ export class Game {
         getUPos: () => { if (sys !== this.system) sys.update(this.clock.t); return b.upos(tmp); },
       };
     }
+    if (sel.type === 'nebula') {
+      const n = sel.neb;
+      const up = UPos.fromLY(n.x, n.y, n.z);
+      return { name: n.name, radius: n.radius * LY, arrive: n.radius * LY * 0.7, getUPos: () => up, neb: n };
+    }
+    if (sel.type === 'galaxy') {
+      const g = sel.gal;
+      const up = UPos.fromLY(g.x, g.y, g.z);
+      // подлёт сверху к диску: из точки над плоскостью галактики
+      return { name: g.name, radius: g.radius * LY, arrive: g.radius * LY * 0.45, getUPos: () => up, gal: g };
+    }
     const rec = sel.rec;
     const p = rec.phys;
     const R = Math.max(p.radius * R_SUN, 1);
@@ -631,7 +856,8 @@ export class Game {
     if (e.type === 'toast') this.ui.toast(e.text, e.once);
     else if (e.type === 'arrive') {
       const t = e.target;
-      this.cam.userSpeed = Math.max(10, (t.arrive || 1e7) / 4);
+      this.cam.userSpeed = Math.min(MAX_SPEED, Math.max(10, (t.arrive || 1e7) / 4));
+      if (t.gal) this._updateGalaxies();
       if (t.rec) {
         // прибытие к звезде — активировать систему и выбрать звезду
         this._updateSystem();
@@ -674,6 +900,14 @@ export class Game {
       for (const [s] of near) res.push(starRow(s));
       return res.slice(0, 40);
     }
+    const galRow = (g) => { const d = Math.hypot(g.x - c.x, g.y - c.y, g.z - c.z); return { name: g.name, kind: g.cls, dist: fmtDist(d * LY), sel: { type: 'galaxy', gal: g }, _d: d }; };
+    for (const g of this.cosmos.real) if (g.name.toLowerCase().includes(q) || g.id === q) res.push(galRow(g));
+    const nebRow = (n) => { const d = Math.hypot(n.x - c.x, n.y - c.y, n.z - c.z); return { name: n.name, kind: n.cls, dist: fmtDist(d * LY), sel: { type: 'nebula', neb: n }, _d: d }; };
+    const nebs = new Set([...this.nebulae.real, ...this.nebulae.list]);
+    for (const n of nebs) if (n.name.toLowerCase().includes(q)) res.push(nebRow(n));
+    if ('туманность'.startsWith(q) || q === 'туманности') for (const n of [...this.nebulae.list].sort((a, b) => nebRow(a)._d - nebRow(b)._d).slice(0, 15)) res.push(nebRow(n));
+    if (this.galAll) for (const g of this.galAll) if (!g.real && (g.name.toLowerCase().includes(q) || g.code.toLowerCase().includes(q))) res.push(galRow(g));
+    if ('галактика'.startsWith(q) || q === 'галактики') for (const g of (this.galAll || []).slice().sort((a, b) => galRow(a)._d - galRow(b)._d).slice(0, 12)) res.push(galRow(g));
     // код звезды
     const byCode = this.catalog.byCode(q.toUpperCase()) || this.catalog.byCode(q);
     if (byCode) res.push(starRow(byCode));
@@ -686,15 +920,30 @@ export class Game {
     }
     const seen = new Set();
     const out = [];
-    for (const r of res) { const k = r.sel.type === 'body' ? r.sel.body.id : r.sel.rec.id; if (!seen.has(k)) { seen.add(k); out.push(r); } }
+    for (const r of res) { const k = r.sel.type === 'body' ? r.sel.body.id : r.sel.type === 'galaxy' ? 'G' + r.sel.gal.id : r.sel.type === 'nebula' ? r.sel.neb.id : r.sel.rec.id; if (!seen.has(k)) { seen.add(k); out.push(r); } }
     out.sort((a, b) => (b.name.toLowerCase().startsWith(q)) - (a.name.toLowerCase().startsWith(q)) || a._d - b._d);
     return out.slice(0, 40);
   }
   searchChips() {
-    return [['Ближайшая чёрная дыра', 'blackhole'], ['Нейтронная звезда', 'neutron'], ['Белый карлик', 'whitedwarf'], ['Красный гигант', 'giant'], ['Голубая звезда', 'blue'], ['Землеподобная планета', 'earthlike'], ['Газовый гигант с кольцами', 'ringed']];
+    return [['Ближайшая чёрная дыра', 'blackhole'], ['Нейтронная звезда', 'neutron'], ['Белый карлик', 'whitedwarf'], ['Красный гигант', 'giant'], ['Голубая звезда', 'blue'], ['Землеподобная планета', 'earthlike'], ['Газовый гигант с кольцами', 'ringed'], ['Туманность', 'nebula'], ['Ближайшая галактика', 'galaxy'], ['Андромеда', 'g:m31']];
   }
   findNearest(kind) {
     const c = this.camLY, l = this.camLocal;
+    if (kind.startsWith('g:')) { const g = this.cosmos.byId(kind.slice(2)); if (g) { this.ui.close('searchPanel'); this.select({ type: 'galaxy', gal: g }); } return; }
+    if (kind === 'galaxy') {
+      let best = null, bd = Infinity;
+      for (const g of this.galAll || []) { if (g === this.galDesc) continue; const d = Math.hypot(g.x - c.x, g.y - c.y, g.z - c.z); if (d < bd) { bd = d; best = g; } }
+      if (best) { this.ui.close('searchPanel'); this.select({ type: 'galaxy', gal: best }); }
+      return;
+    }
+    if (kind === 'nebula') {
+      const n = this.nebulae ? this.nebulae.nearest(c) : null;
+      if (!n) { this.ui.toast('Туманностей поблизости не найдено'); return; }
+      this.ui.close('searchPanel');
+      this.select({ type: 'nebula', neb: n });
+      return;
+    }
+    if (!this.galModel) { this.ui.toast('Вы вне галактик: здесь нет звёзд'); return; }
     const cam = { x: l.x, y: l.y, z: l.z, wx: c.x, wy: c.y, wz: c.z };
     const preds = {
       blackhole: (s) => s.phys.kind === 'blackhole',
@@ -748,11 +997,12 @@ export class Game {
     } else {
       const l = this.camLocal;
       const r = Math.hypot(l.x, l.z);
-      const gal = this.mw;
-      if (r < gal.bulgeR * 1.3 && Math.abs(l.y) < 3000) loc = 'Млечный Путь · балдж';
-      else if (r < gal.radius && Math.abs(l.y) < 2500) loc = 'Млечный Путь · диск';
-      else if (r < gal.radius * 2 && Math.abs(l.y) < gal.radius) loc = 'Млечный Путь · гало';
-      else loc = 'Межгалактическое пространство';
+      const gal = this.galModel, nm = this.galDesc ? this.galDesc.name : '';
+      if (!gal) loc = 'Межгалактическое пространство';
+      else if (gal.type !== 'spiral') loc = Math.hypot(r, l.y) < gal.radius ? nm : `${nm} · гало`;
+      else if (r < gal.bulgeR * 1.3 && Math.abs(l.y) < gal.bulgeR) loc = `${nm} · балдж`;
+      else if (r < gal.radius && Math.abs(l.y) < gal.zd * 2.5) loc = `${nm} · диск`;
+      else loc = `${nm} · гало`;
       sub = `до Солнца ${fmtDist(this.cam.pos.distTo(_origin))}`;
     }
     const auto = !!cam.auto;

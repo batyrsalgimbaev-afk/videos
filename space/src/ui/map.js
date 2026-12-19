@@ -24,8 +24,10 @@ export class GalaxyMap {
     this._t = 0;
     $('mapZoomIn').onclick = () => this.zoom(1 / 2.5);
     $('mapZoomOut').onclick = () => this.zoom(2.5);
-    $('mapCenter').onclick = () => { const l = this.g.camLocal; this.cx = l.x; this.cz = l.z; this.dirty = true; };
-    $('mapMode').classList.add('hidden');
+    $('mapCenter').onclick = () => { this._center(); this.dirty = true; };
+    this.mode = 'galaxy';
+    this.uScale = 20000; // св. лет на пиксель в режиме «Вселенная»
+    $('mapMode').onclick = () => { this.setMode(this.mode === 'galaxy' ? 'universe' : 'galaxy'); };
     this._bind();
   }
   resize() {
@@ -40,15 +42,30 @@ export class GalaxyMap {
     this.g.ui.close();
     this.panel.classList.remove('hidden');
     this.open = true;
-    const l = this.g.camLocal;
-    this.cx = l.x; this.cz = l.z;
     if (!this._shownOnce) { this.scale = 120; this._shownOnce = true; }
+    this.setMode(this.g.galModel ? this.mode : 'universe');
     this.resize();
+  }
+  setMode(m) {
+    if (m === 'galaxy' && !this.g.galModel) { this.g.ui.toast('Вы вне галактик — доступна только карта Вселенной'); m = 'universe'; }
+    if (m !== this.mode) {
+      // масштабы режимов хранятся отдельно
+      if (m === 'universe') { this.gScale = this.scale; this.scale = this.uScale; } else { this.uScale = this.scale; this.scale = this.gScale || 120; }
+    }
+    this.mode = m;
+    this.sel = null;
+    $('mapMode').textContent = m === 'galaxy' ? 'Вселенная' : 'Галактика';
+    this._center();
+    this.dirty = true;
     this._info();
+  }
+  _center() {
+    if (this.mode === 'universe') { const c = this.g.camLY; this.cx = c.x; this.cz = c.z; }
+    else { const l = this.g.camLocal; this.cx = l.x; this.cz = l.z; }
   }
   hide() { this.panel.classList.add('hidden'); this.open = false; }
   zoom(f, px, py) {
-    const ns = Math.min(400, Math.max(0.02, this.scale * f));
+    const ns = this.mode === 'universe' ? Math.min(2e5, Math.max(300, this.scale * f)) : Math.min(400, Math.max(0.02, this.scale * f));
     if (px != null) {
       // сохранить точку под пальцем
       const wx = this.cx + (px - this.w / 2) * this.scale, wz = this.cz + (py - this.h / 2) * this.scale;
@@ -59,6 +76,7 @@ export class GalaxyMap {
   }
   // изображение диска галактики из частиц
   setGalaxyData(gal, d) {
+    this.imgGal = gal;
     if (d.img && d.imgN) return this._setAnalytic(gal, d);
     const N = 768;
     const L = gal.radius * 1.3;
@@ -200,7 +218,7 @@ export class GalaxyMap {
   // звёзды каталога в видимой области (ограниченное число ячеек на полосу)
   _collectStars() {
     const cat = this.g.catalog;
-    const gal = this.g.mw;
+    const gal = this.g.galModel;
     const W = this.w * this.scale, H = this.h * this.scale;
     const key = `${Math.round(this.cx / (W / 8))}|${Math.round(this.cz / (H / 8))}|${Math.round(Math.log2(this.scale) * 2)}`;
     if (key === this.starsKey) return;
@@ -238,7 +256,7 @@ export class GalaxyMap {
       }
     }
     if (this.cellCache.size > 30000) this.cellCache.clear();
-    for (const r of this.g.realStars) out.push(r);
+    for (const r of cat.extra) out.push(r);
     this.stars = out;
   }
   _w2s(x, z) { return [this.w / 2 + (x - this.cx) / this.scale, this.h / 2 + (z - this.cz) / this.scale]; }
@@ -252,8 +270,10 @@ export class GalaxyMap {
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     c.fillStyle = '#02030a';
     c.fillRect(0, 0, this.w, this.h);
-    const gal = this.g.mw;
-    if (this.img) {
+    if (this.mode === 'universe') { this._drawUniverse(c); return; }
+    const gal = this.g.galModel;
+    const isMW = gal === this.g.mw;
+    if (this.img && this.imgGal === gal) {
       const L = this.imgL;
       const [x0, y0] = this._w2s(-L, -L);
       const sz = 2 * L / this.scale;
@@ -308,11 +328,11 @@ export class GalaxyMap {
       // подписи крупных структур
       c.font = '12px system-ui, sans-serif'; c.fillStyle = 'rgba(200,215,255,0.55)';
       const [gx, gy] = this._w2s(0, 0);
-      c.fillText('Центр Галактики (Стрелец A*)', gx + 8, gy - 8);
+      c.fillText(isMW ? 'Центр Галактики (Стрелец A*)' : 'Центр галактики', gx + 8, gy - 8);
     }
     // Солнце
     const sun = this.g.sunRec;
-    {
+    if (isMW) {
       const [sx, sy] = this._w2s(sun.lx, sun.lz);
       c.strokeStyle = '#ffd27a'; c.lineWidth = 1.5;
       c.beginPath(); c.arc(sx, sy, 5, 0, Math.PI * 2); c.stroke();
@@ -342,9 +362,82 @@ export class GalaxyMap {
     c.beginPath(); c.moveTo(16, this.h - 80); c.lineTo(16 + bw, this.h - 80); c.stroke();
     c.fillStyle = '#9fb3e6'; c.font = '11px system-ui, sans-serif';
     c.fillText(fmtDist(barLY * LY), 16, this.h - 86);
-    $('mapTitle').textContent = showStars ? 'Карта: окрестности' : 'Карта Млечного Пути';
+    $('mapTitle').textContent = showStars ? 'Карта: окрестности' : `Карта: ${this.g.galDesc ? this.g.galDesc.name : ''}`;
+  }
+  // режим «Вселенная»: галактики вид сверху (мировые оси x, z)
+  _drawUniverse(c) {
+    const W = this.w * this.scale, H = this.h * this.scale;
+    const R = Math.min(40e6, Math.hypot(W, H) * 0.6);
+    const ctr = { x: this.cx, y: this.g.camLY.y, z: this.cz };
+    const key = `${Math.round(this.cx / (R / 4))}|${Math.round(this.cz / (R / 4))}|${Math.round(Math.log2(R))}`;
+    if (key !== this.uKey) { this.uKey = key; this.uList = this.g.cosmos.around(ctr, R); for (const g of this.g.cosmos.real) if (!this.uList.includes(g)) this.uList.push(g); }
+    // сетка
+    const step = Math.pow(10, Math.floor(Math.log10(W / 3)));
+    c.strokeStyle = 'rgba(120,150,220,0.10)'; c.lineWidth = 1; c.beginPath();
+    const gx0 = Math.floor((this.cx - W / 2) / step) * step;
+    for (let x = gx0; x < this.cx + W / 2 + step; x += step) { const [sx] = this._w2s(x, 0); c.moveTo(sx, 0); c.lineTo(sx, this.h); }
+    const gz0 = Math.floor((this.cz - H / 2) / step) * step;
+    for (let z = gz0; z < this.cz + H / 2 + step; z += step) { const [, sy] = this._w2s(0, z); c.moveTo(0, sy); c.lineTo(this.w, sy); }
+    c.stroke();
+    this.uDrawn = [];
+    const lab = [];
+    for (const g of this.uList) {
+      const [sx, sy] = this._w2s(g.x, g.z);
+      if (sx < -30 || sy < -30 || sx > this.w + 30 || sy > this.h + 30) continue;
+      const rp = g.radius / this.scale;
+      // проекция диска: малая ось по наклону нормали к вертикали карты
+      const r = g.rot;
+      const ny = Math.abs(r[4]);
+      const rx = Math.max(1.5, rp * 1.3), ry = g.type === 'elliptical' ? rx * 0.85 : Math.max(1.2, rx * Math.max(0.15, ny));
+      const ang = Math.atan2(r[6], r[0]);
+      const col = g.col;
+      const gr = c.createRadialGradient(sx, sy, 0, sx, sy, rx);
+      const cs = `${Math.round(255 * col[0])},${Math.round(255 * col[1])},${Math.round(255 * col[2])}`;
+      gr.addColorStop(0, `rgba(${cs},0.95)`); gr.addColorStop(0.35, `rgba(${cs},0.45)`); gr.addColorStop(1, `rgba(${cs},0)`);
+      c.save(); c.translate(sx, sy); c.rotate(ang); c.scale(1, ry / rx); c.translate(-sx, -sy);
+      c.fillStyle = gr; c.beginPath(); c.arc(sx, sy, rx, 0, Math.PI * 2); c.fill(); c.restore();
+      this.uDrawn.push([sx, sy, g]);
+      lab.push([(g.real ? 1e12 : 0) + g.lum, sx, sy, g, rx]);
+    }
+    // подписи
+    lab.sort((a, b) => b[0] - a[0]);
+    c.font = '11px system-ui, sans-serif';
+    const rects = [];
+    for (const [, sx, sy, g, rx] of lab.slice(0, 50)) {
+      const t = g.name;
+      const tw = c.measureText(t).width;
+      const rr = [sx + rx + 3, sy - 10, sx + rx + 5 + tw, sy + 3];
+      if (rects.some((q) => rr[0] < q[2] && rr[2] > q[0] && rr[1] < q[3] && rr[3] > q[1])) continue;
+      rects.push(rr);
+      c.fillStyle = g === this.g.galDesc ? '#ffd27a' : 'rgba(220,230,255,0.75)';
+      c.fillText(t, rr[0], sy - 1);
+    }
+    // наблюдатель
+    const cl = this.g.camLY;
+    const [ox, oy] = this._w2s(cl.x, cl.z);
+    c.strokeStyle = '#6fd0ff'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(ox - 9, oy); c.lineTo(ox + 9, oy); c.moveTo(ox, oy - 9); c.lineTo(ox, oy + 9); c.stroke();
+    if (this.sel && this.sel.gal) {
+      const [sx, sy] = this._w2s(this.sel.gal.x, this.sel.gal.z);
+      c.strokeStyle = '#ffb86b'; c.lineWidth = 1.5;
+      c.beginPath(); c.arc(sx, sy, 12, 0, Math.PI * 2); c.stroke();
+      c.setLineDash([4, 4]); c.beginPath(); c.moveTo(ox, oy); c.lineTo(sx, sy); c.stroke(); c.setLineDash([]);
+    }
+    const bw = step / this.scale;
+    c.strokeStyle = '#9fb3e6'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(16, this.h - 80); c.lineTo(16 + bw, this.h - 80); c.stroke();
+    c.fillStyle = '#9fb3e6'; c.font = '11px system-ui, sans-serif';
+    c.fillText(fmtDist(step * LY), 16, this.h - 86);
+    $('mapTitle').textContent = 'Карта Вселенной';
   }
   _tap(x, y) {
+    if (this.mode === 'universe') {
+      let best = null, bd = 26;
+      for (const [sx, sy, g] of this.uDrawn || []) { const d = Math.hypot(sx - x, sy - y); if (d < bd) { bd = d; best = g; } }
+      this.sel = best ? { gal: best } : null;
+      this.dirty = true; this._info();
+      return;
+    }
     let best = null, bd = 22;
     if (this.drawn) for (const [sx, sy, s] of this.drawn) { const d = Math.hypot(sx - x, sy - y); if (d < bd) { bd = d; best = s; } }
     if (best) this.sel = { star: best };
@@ -358,6 +451,15 @@ export class GalaxyMap {
   _info() {
     const el = $('mapInfo');
     const s = this.sel;
+    if (this.mode === 'universe') {
+      if (!s || !s.gal) { el.innerHTML = '<div class="note">Галактики вокруг вас. Тап — выбрать галактику, щипок — масштаб.</div>'; return; }
+      const g = s.gal, c = this.g.camLY;
+      const d = Math.hypot(g.x - c.x, g.y - c.y, g.z - c.z);
+      el.innerHTML = `<div><b>${g.name}</b> <span class="k">${g.cls}</span></div><div class="k">${fmtDist(d * LY)} от вас · диаметр ${fmtDist(g.radius * 2 * LY)}</div><div class="sheetBtns"><button id="mGo" class="primary">Лететь</button><button id="mInfo">Подробнее</button></div>`;
+      $('mGo').onclick = () => { this.hide(); this.g.select({ type: 'galaxy', gal: g }); this.g.flyToSelected(); this.g.ui.close('panel'); };
+      $('mInfo').onclick = () => { this.hide(); this.g.select({ type: 'galaxy', gal: g }); };
+      return;
+    }
     if (!s) { el.innerHTML = '<div class="note">Перетаскивайте карту, щипок — масштаб. Тап — выбрать звезду или точку.</div>'; return; }
     const l = this.g.camLocal;
     if (s.star) {

@@ -3,7 +3,7 @@ import { GalaxyModel } from './galaxy.js';
 import { milkyWayMatrix, m3mul, radecToWorld } from '../core/frames.js';
 import { UPos } from '../core/upos.js';
 import { LY, AU, R_SUN } from '../core/const.js';
-import { tempToRGB, spectralClass } from './starphys.js';
+import { tempToRGB, spectralClass, bhHasDisk, bhDiskLum } from './starphys.js';
 
 export const R0 = 26000, Z0 = 55; // положение Солнца в Галактике (св. лет)
 
@@ -60,6 +60,7 @@ const REAL = [
   ['rigel', 'Ригель', 78.634, -8.202, 860, 'B8Ia', 21, 120000, 12100, 79],
   ['deneb', 'Денеб', 310.358, 45.280, 2600, 'A2Ia', 19, 196000, 8525, 203],
   ['cygx1', 'Лебедь X-1', 299.590, 35.202, 7200, 'BH', 21.2, 0, 0, 0, 'blackhole'],
+  ['sgra', 'Стрелец A*', 266.417, -29.008, 26000, 'BH', 4.15e6, 0, 0, 0, 'blackhole'],
 ];
 
 export function makeRealStars(mw) {
@@ -73,12 +74,14 @@ export function makeRealStars(mw) {
     const lc = spec.includes('III') ? 'III' : spec.includes('I') && !spec.includes('IV') ? 'I' : 'V';
     const phys = { kind: k, mass: M, lum: L, radius: isBH ? 2 * 6.674e-11 * M * 1.989e30 / 299792458 ** 2 / R_SUN : R, temp: T, stage: isBH ? 'bh' : (lc === 'I' ? (T < 5000 ? 'rsg' : 'bsg') : lc === 'III' ? 'giant' : k === 'whitedwarf' ? 'wd' : 'ms'), lumClass: lc, age: 1e9 };
     const rec = {
-      id: 'real:' + id, name, code: spec === 'BH' ? 'Cyg X-1' : name, gal: mw, real: true, wx, wy, wz, phys,
-      spec: isBH ? 'BH' : spec, cls: isBH ? 'Чёрная дыра (рентгеновская двойная)' : null,
-      col: isBH ? [0, 0, 0] : tempToRGB(T), vis: isBH ? 0 : L, seed: hashStr(id), band: -1,
+      id: 'real:' + id, name, code: spec === 'BH' ? (id === 'sgra' ? 'Sgr A*' : 'Cyg X-1') : name, gal: mw, real: true, wx, wy, wz, phys,
+      spec: isBH ? 'BH' : spec, cls: isBH ? (id === 'sgra' ? 'Сверхмассивная чёрная дыра в центре Галактики' : 'Чёрная дыра (рентгеновская двойная)') : null,
+      col: isBH ? tempToRGB(8000) : tempToRGB(T), vis: isBH ? bhDiskLum(M) : L, seed: isBH ? bhDiskSeed(id) : hashStr(id), band: -1,
     };
     out.push(rec);
   }
   return out;
 }
+// зерно, при котором у дыры гарантированно есть диск
+function bhDiskSeed(id) { let s = hashStr(id); while (!bhHasDisk(s)) s = (s + 1) >>> 0; return s; }
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }

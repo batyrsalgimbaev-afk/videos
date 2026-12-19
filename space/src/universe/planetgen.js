@@ -3,7 +3,7 @@ import { Body, StarSystem } from './body.js';
 import { Orbit } from '../core/kepler.js';
 import { RNG } from '../core/rng.js';
 import { G, AU, M_SUN, R_SUN, L_SUN, M_EARTH, R_EARTH, M_JUP, R_JUP, DAY, YEAR, K_B, M_H, DEG } from '../core/const.js';
-import { msLum, describeStar } from './starphys.js';
+import { msLum, describeStar, tempToRGB, bhHasDisk, bhDiskLum } from './starphys.js';
 import { planetLetter, roman } from './names.js';
 import { starName, starInfo, starUPos } from './catalog.js';
 import { poleFrame } from '../core/frames.js';
@@ -41,8 +41,15 @@ export function makeStarBody(rec) {
     phys: { T: p.temp }, seed: rec.seed,
   });
   if (p.kind === 'blackhole') {
-    // аккреционный диск у части чёрных дыр
-    b.bh = { disk: rng.chance(0.85), diskIn: 3, diskOut: rng.range(12, 30), accretion: rng.range(0.3, 1), spinDir: rng.chance(0.5) ? 1 : -1 };
+    // аккреционный диск у части чёрных дыр; его свет освещает систему
+    const disk = bhHasDisk(rec.seed);
+    const acc = rng.range(0.3, 1);
+    b.bh = { disk, diskIn: 3, diskOut: rng.range(12, 30), accretion: acc, spinDir: rng.chance(0.5) ? 1 : -1, diskT: 3800 + 4500 * acc };
+    if (disk) {
+      b.star.lum = bhDiskLum(p.mass, acc) * L_SUN;
+      b.star.temp = b.bh.diskT;
+      b.star.color = tempToRGB(b.bh.diskT);
+    } else b.star.lum = 0;
   }
   return b;
 }
