@@ -88,6 +88,7 @@ jobs:
           json.dump({"market_url": "https://raw.githubusercontent.com/%s/%s/orion/store" % (repo, ref)},
                     open("orion/data/settings.json", "w"), ensure_ascii=False)
           PY
+          sudo chown -R "$(id -u):$(id -g)" orion
           chmod +x orion/ai/bin/llama-server orion/run.sh orion/tools/*.sh ports/*.sh
           mkdir -p dist/pkg/ports
           cp -r orion dist/pkg/ports/orion
