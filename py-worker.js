@@ -1,5 +1,7 @@
 // Python runner for «Орион Офлайн»: Pyodide in a worker, input() waits on a SharedArrayBuffer.
-const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.29.3/full/';
+const PYODIDE = self.location.hostname === 'appassets.androidplatform.net'
+  ? new URL('pyodide/', self.location.href).href          // built into the Android app: works offline
+  : 'https://cdn.jsdelivr.net/pyodide/v0.29.3/full/';
 let py = null, ctrl = null, buf = null, ready = null;
 const dec = new TextDecoder();
 
