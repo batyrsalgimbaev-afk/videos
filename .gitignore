@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+orion/data/*
+!orion/data/.keep
+orion/apps/*
+!orion/apps/.keep
+orion/ai/bin/*
+orion/ai/models/*
+orion/ai/bin/*
+!orion/ai/bin/.keep
+orion/ai/models/*
+!orion/ai/models/.keep

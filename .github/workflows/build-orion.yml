@@ -1,0 +1,123 @@
+name: Собрать Орион OS
+
+on:
+  push:
+    branches: [orion-os]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Собрать llama.cpp под приставку (статически, для Cortex-A35)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/ggml-org/llama.cpp/releases/latest | jq -r .tag_name)
+          [ -n "$TAG" ] && [ "$TAG" != "null" ] || TAG=master
+          echo "llama.cpp: $TAG"
+          echo "$TAG" > llama_tag.txt
+          docker run --rm -e TAG="$TAG" -v "$PWD:/w" -w /w alpine:3.21 sh -ec '
+            apk add --no-cache build-base cmake git linux-headers file
+            git clone --depth 1 --branch "$TAG" https://github.com/ggml-org/llama.cpp /tmp/llama || \
+              git clone --depth 1 https://github.com/ggml-org/llama.cpp /tmp/llama
+            cmake -S /tmp/llama -B /tmp/b -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+              -DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8-a -DGGML_OPENMP=OFF \
+              -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
+              -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TOOLS=ON \
+              -DCMAKE_EXE_LINKER_FLAGS="-static"
+            cmake --build /tmp/b -j4 --target llama-server
+            strip /tmp/b/bin/llama-server
+            mkdir -p /w/orion/ai/bin
+            cp /tmp/b/bin/llama-server /w/orion/ai/bin/llama-server
+            file /w/orion/ai/bin/llama-server
+          '
+          ls -la orion/ai/bin/
+
+      - name: Скачать модель (Qwen2.5 0.5B Instruct, Q4_0, ~430 МБ)
+        run: |
+          mkdir -p orion/ai/models
+          curl -fL --retry 5 -o orion/ai/models/qwen2.5-0.5b-instruct-q4_0.gguf \
+            https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_0.gguf
+          ls -la orion/ai/models/
+
+      - name: Проверка — сервер ИИ на этой машине
+        run: |
+          ./orion/ai/bin/llama-server -m orion/ai/models/qwen2.5-0.5b-instruct-q4_0.gguf -c 1024 -t 4 -np 1 -b 128 -ub 64 \
+            --host 127.0.0.1 --port 8765 > server.log 2>&1 &
+          for i in $(seq 1 120); do
+            curl -fs http://127.0.0.1:8765/health && break; sleep 1
+          done
+          curl -fsS http://127.0.0.1:8765/v1/chat/completions -H 'Content-Type: application/json' \
+            -d '{"messages":[{"role":"system","content":"Отвечай коротко по-русски."},{"role":"user","content":"Сколько будет 12*7+16? Реши по шагам."}],"max_tokens":120,"temperature":0.3}' \
+            | tee answer.json
+          echo; jq -r '.choices[0].message.content' answer.json
+          kill %1 || true
+
+      - name: Проверка — процессор приставки (эмулятор Cortex-A35)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-user
+          CPU=cortex-a35
+          qemu-aarch64 -cpu help | grep -q cortex-a35 || CPU=cortex-a53
+          echo "CPU model: $CPU"
+          qemu-aarch64 -cpu $CPU ./orion/ai/bin/llama-server --version
+          qemu-aarch64 -cpu $CPU ./orion/ai/bin/llama-server -m orion/ai/models/qwen2.5-0.5b-instruct-q4_0.gguf \
+            -c 256 -t 2 -np 1 -b 64 -ub 64 --host 127.0.0.1 --port 8766 > qemu.log 2>&1 &
+          ok=0
+          for i in $(seq 1 600); do
+            if curl -fs http://127.0.0.1:8766/health; then ok=1; break; fi; sleep 2
+          done
+          [ "$ok" = 1 ] || (tail -50 qemu.log; exit 1)
+          curl -fsS -m 900 http://127.0.0.1:8766/completion -H 'Content-Type: application/json' \
+            -d '{"prompt":"2+2=","n_predict":4}' | jq -r .content
+          kill %1 || true
+          echo "Работает на $CPU ✅"
+
+      - name: Упаковать
+        run: |
+          python3 - <<'PY'
+          import json, os
+          repo, ref = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_REF_NAME"]
+          os.makedirs("orion/data", exist_ok=True)
+          json.dump({"market_url": "https://raw.githubusercontent.com/%s/%s/orion/store" % (repo, ref)},
+                    open("orion/data/settings.json", "w"), ensure_ascii=False)
+          PY
+          chmod +x orion/ai/bin/llama-server orion/run.sh orion/tools/*.sh ports/*.sh
+          mkdir -p dist/pkg/ports
+          cp -r orion dist/pkg/ports/orion
+          cp ports/*.sh dist/pkg/ports/
+          cp ИНСТРУКЦИЯ.txt dist/pkg/
+          rm -rf dist/pkg/ports/orion/data/cache dist/pkg/ports/orion/data/log*.txt
+          cd dist/pkg && zip -r -9 -q ../OrionOS.zip . && cd ../..
+          ls -la dist/
+          {
+            echo "## Орион OS"
+            echo
+            echo "Скачай **OrionOS.zip**, распакуй и скопируй папку **ports** на карту памяти (раздел EASYROMS / ROMS). Подробности — в ИНСТРУКЦИЯ.txt."
+            echo
+            echo "ИИ: llama.cpp $(cat llama_tag.txt), модель Qwen2.5-0.5B-Instruct Q4_0."
+            echo
+            echo "Пример ответа ИИ при сборке:"
+            echo
+            jq -r '.choices[0].message.content' answer.json | sed 's/^/> /'
+          } > dist/notes.md
+
+      - name: Выложить в Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="orion-$(date +%Y%m%d-%H%M)"
+          gh release create "$TAG" dist/OrionOS.zip --title "Орион OS $(date +%d.%m.%Y)" \
+            --notes-file dist/notes.md --target "$GITHUB_SHA"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OrionOS
+          path: dist/OrionOS.zip
+          retention-days: 7
