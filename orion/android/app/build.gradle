@@ -1,0 +1,43 @@
+plugins { id 'com.android.application' }
+
+def buildNum = (System.getenv('BUILD_NUM') ?: '1') as Integer
+
+android {
+    namespace 'app.orion.offline'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'app.orion.offline'
+        minSdk 29
+        targetSdk 34
+        versionCode buildNum
+        versionName "2.${buildNum}"
+    }
+    signingConfigs {
+        orion {
+            storeFile file('orion.keystore')
+            storePassword 'orionoffline'
+            keyAlias 'orion'
+            keyPassword 'orionoffline'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.orion
+        }
+        debug {
+            signingConfig signingConfigs.orion
+        }
+    }
+    androidResources {
+        noCompress 'wasm', 'zip'
+    }
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Орион</string>
+    <string name="widget_hint">Спросить Орион</string>
+    <string name="widget_mic">Голосовое для ИИ</string>
+    <string name="widget_cam">Сфоткать для ИИ</string>
+    <string name="widget_desc">Спроси ИИ текстом, голосом или сфоткай что-нибудь</string>
+</resources>

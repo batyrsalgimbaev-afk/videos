@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>Орион Офлайн</title>
+<meta name="description" content="ИИ, который работает прямо на телефоне: без интернета и без лимитов. Решает задачи по математике, понимает фото и голос, пишет игры на Python и запускает их.">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>
+(function () {
+  var A = location.hostname === 'appassets.androidplatform.net';
+  var K = A ? 'lib/katex/' : 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/';
+  if (!A) document.write('<script src="coi-serviceworker.js"><\/script><link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">');
+  document.write('<link rel="stylesheet" crossorigin="anonymous" href="' + K + 'katex.min.css"><script crossorigin="anonymous" src="' + K + 'katex.min.js"><\/script>');
+})();
+</script>
+<style>
+:root{color-scheme:dark;--bg:#000;--c1:#1b1b1d;--c2:#2a2a2d;--ink:#f3f3f4;--dim:#8e8e93;--cy:#1fbbee;--ub:#173f4d;--ok:#3ddc84;--bad:#ff7a70;--mono:ui-monospace,"Roboto Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Roboto",sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+svg{display:block;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:10px;padding:10px 14px;flex:none}
+.rb{width:44px;height:44px;border-radius:50%;background:var(--c1);display:grid;place-items:center;flex:none}
+.ttl{flex:1;text-align:center;line-height:1.2}
+.ttl b{display:block;font-size:17px;font-weight:600}
+.stat{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim)}
+.dot{width:8px;height:8px;border-radius:50%;background:#555}
+.dot.on{background:var(--ok)}.dot.wait{background:var(--cy);animation:pu 1s ease-in-out infinite}
+@keyframes pu{50%{opacity:.35}}
+</style>
+<header class="top">
+  <button id="newBtn" class="rb" aria-label="Новый чат"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
+  <div class="ttl"><b id="ttlTxt">Орион Офлайн</b><span class="stat"><i id="dot" class="dot"></i><span id="statTxt">Модель не загружена</span></span></div>
+  <button id="setBtn" class="rb" aria-label="Настройки"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+
+<style>
+main{flex:1;overflow-y:auto;overscroll-behavior:contain;min-height:0}
+.wrap{max-width:760px;margin:0 auto;padding:8px 16px 24px}
+.setup h1{font-size:30px;line-height:1.1;margin:18px 0 8px;font-weight:700}
+.setup .lead{color:#c9c9ce;margin:0 0 18px}
+.mlist{display:flex;flex-direction:column;gap:10px}
+.mc{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:14px;border-radius:18px;background:var(--c1);border:2px solid transparent}
+.mc.sel{border-color:var(--cy);background:#0f2a33}
+.mc .rad{width:22px;height:22px;border-radius:50%;border:2px solid #666;margin-top:2px;flex:none;display:grid;place-items:center}
+.mc.sel .rad{border-color:var(--cy)}.mc.sel .rad::after{content:'';width:10px;height:10px;border-radius:50%;background:var(--cy)}
+.mc b{font-size:16px;font-weight:600}.mc .sz{color:var(--dim);font-size:13px;margin-left:6px}
+.mc small{display:block;color:#b8b8bd;font-size:13.5px;line-height:1.35;margin-top:2px}
+.tag{display:inline-block;font-size:11.5px;font-weight:600;border-radius:8px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+.tag.rec{background:#1fbbee26;color:var(--cy)}.tag.have{background:#3ddc8426;color:var(--ok)}
+.big{width:100%;height:54px;border-radius:27px;background:var(--cy);color:#001f2a;font-weight:600;font-size:17px;margin-top:16px}
+.prog{margin-top:16px}
+.bar{height:10px;border-radius:5px;background:var(--c2);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--cy);transition:width .3s}
+.bar.ind i{width:35%;animation:ind 1.2s ease-in-out infinite}
+@keyframes ind{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+.prog p{margin:8px 0 0;font-size:14px;color:#cfcfd3}
+.hint{font-size:13px;color:var(--dim);margin:14px 0 0}
+.err{color:var(--bad)}
+</style>
+<main id="main">
+  <section id="setup" class="wrap setup" hidden>
+    <h1>ИИ прямо в твоём телефоне</h1>
+    <p class="lead">Работает без интернета и без лимитов. Решает математику, понимает фото и голос, пишет игры на Python. Модель скачивается один раз.</p>
+    <div id="mlist" class="mlist"></div>
+    <button id="dl" class="big">Скачать и запустить</button>
+    <div id="prog" class="prog" hidden><div id="barw" class="bar"><i id="pbar"></i></div><p id="ptxt"></p></div>
+    <p id="setupErr" class="hint err" hidden></p>
+    <p class="hint">Качай по Wi-Fi и не закрывай приложение, пока идёт загрузка. Потом модель запускается из памяти телефона за несколько секунд.</p>
+  </section>
+
+  <style>
+  .home h2{font-size:24px;line-height:1.15;margin:22px 0 4px;font-weight:700}
+  .home p{color:var(--dim);margin:0 0 16px;font-size:15px}
+  .exg h3{font-size:13px;color:var(--dim);font-weight:500;margin:16px 0 8px}
+  .ex{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:14px;background:var(--c1);margin-bottom:8px;font-size:15px}
+  </style>
+  <section id="home" class="wrap home" hidden>
+    <h2>Что сделаем?</h2>
+    <p>Выбери пример, скажи голосом, пришли фото или напиши свой вопрос.</p>
+    <div id="exg" class="exg"></div>
+  </section>
+
+  <style>
+  .log{max-width:760px;margin:0 auto;padding:8px 16px 24px;display:flex;flex-direction:column;gap:18px}
+  .m.u{align-self:flex-end;max-width:88%;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  .m.u .b{background:var(--ub);color:#e4f7ff;padding:9px 16px;border-radius:22px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .m.u .b .vm{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#9fdcf2;margin-bottom:2px}
+  .pics{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .pics img{width:120px;height:120px;object-fit:cover;border-radius:14px;display:block}
+  .md{overflow-wrap:anywhere}
+  .md p{margin:0 0 .6em}.md h4{font-size:17px;margin:.9em 0 .3em;font-weight:600}.md ul,.md ol{margin:0 0 .6em;padding-left:1.3em}.md li{margin:.2em 0}.md hr{border:0;border-top:1px solid #2c2c30;margin:1em 0}
+  .md code{background:#26262a;padding:1px 5px;border-radius:6px;font:14px var(--mono)}
+  .md .katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0;margin:.5em 0}
+  .code{border:1px solid #2a2a2e;border-radius:14px;overflow:hidden;margin:0 0 .7em;background:#111113}
+  .ch{display:flex;align-items:center;gap:4px;padding:4px 4px 4px 12px;background:#1a1a1d;font-size:13px;color:var(--dim);flex-wrap:wrap}
+  .ch span{flex:1}
+  .ch button{height:36px;padding:0 10px;border-radius:10px;display:flex;align-items:center;gap:6px;color:#dcdce0;font-size:13.5px}
+  .ch .run{background:var(--cy);color:#001f2a;font-weight:600}
+  .code pre{margin:0;padding:12px 14px;overflow-x:auto;font:13.5px/1.5 var(--mono)}
+  .code pre code{background:none;padding:0}
+  .think{margin:0 0 10px;border-left:2px solid #333;padding-left:12px}
+  .think summary{cursor:pointer;color:var(--dim);font-size:14px;list-style:none;display:flex;align-items:center;gap:6px;min-height:32px}
+  .think summary::-webkit-details-marker{display:none}
+  .think div{white-space:pre-wrap;color:#9c9ca2;font-size:14px;line-height:1.5;max-height:320px;overflow-y:auto;padding-bottom:6px}
+  .shim{display:inline-block;background:linear-gradient(90deg,#6d6d72 0,#ececee 40%,#6d6d72 80%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sh 1.4s linear infinite}
+  @keyframes sh{to{background-position:-200% 0}}
+  .meta{display:flex;align-items:center;gap:2px;color:var(--dim);font-size:12.5px;margin-top:2px;flex-wrap:wrap}
+  .meta button{width:40px;height:40px;display:grid;place-items:center;border-radius:12px}
+  .meta span{margin-left:6px}
+  .note{font-size:13.5px;color:#d8b26a;margin:4px 0}
+  </style>
+  <div id="log" class="log" aria-live="polite"></div>
+</main>
+
+<style>
+.pyv{flex:1;display:flex;flex-direction:column;min-height:0;max-width:900px;width:100%;margin:0 auto}
+.pyhead{display:flex;gap:8px;align-items:center;padding:2px 12px 8px}
+.pyname{flex:1;height:42px;border-radius:12px;border:1px solid #2a2a2e;background:var(--c1);color:var(--ink);font:15px var(--mono);padding:0 12px}
+.prun{height:42px;padding:0 16px;border-radius:21px;background:var(--cy);color:#001f2a;font-weight:600;display:flex;gap:7px;align-items:center;flex:none}
+.ptools{display:flex;gap:6px;overflow-x:auto;padding:0 12px 8px;scrollbar-width:none;flex:none}
+.ptools::-webkit-scrollbar{display:none}
+.chip{flex:none;height:36px;padding:0 13px;border-radius:18px;background:var(--c1);font-size:14px;font-weight:500;color:#d4d4d8;display:flex;align-items:center;gap:6px}
+.ped{flex:1;min-height:0;margin:0 12px;border-radius:14px;border:1px solid #2a2a2e;background:#0b0b0d;color:#e8e8ea;font:14px/1.55 var(--mono);padding:12px;resize:none;tab-size:4;overflow:auto;outline:0}
+.ped:focus{border-color:#2f5f70}
+.symbar{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;flex:none;scrollbar-width:none}
+.symbar::-webkit-scrollbar{display:none}
+.sym{flex:none;min-width:42px;height:42px;padding:0 10px;border-radius:10px;background:var(--c1);font:16px var(--mono);color:#e8e8ea}
+.pinfo{font-size:12px;color:#6c6c71;padding:0 14px 6px;flex:none}
+</style>
+<section id="pyv" class="pyv" hidden aria-label="Python">
+  <div class="pyhead">
+    <input id="pyName" class="pyname" aria-label="Имя файла" autocomplete="off" spellcheck="false" autocapitalize="off">
+    <button id="pyRun" class="prun"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>Запустить</button>
+  </div>
+  <div class="ptools">
+    <button id="pyFiles" class="chip">Мои файлы</button>
+    <button id="pyNew" class="chip">Новый</button>
+    <button id="pyEx" class="chip">Примеры игр</button>
+    <button id="pyAsk" class="chip">Спросить ИИ про код</button>
+    <button id="pyUndo" class="chip">Отменить</button>
+  </div>
+  <textarea id="pyEd" class="ped" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Код на Python"></textarea>
+  <div id="symbar" class="symbar"></div>
+  <p id="pyInfo" class="pinfo">Python 3 работает прямо на телефоне. Файлы сохраняются сами.</p>
+</section>
+
+<style>
+footer{flex:none;padding:6px 12px 8px;max-width:784px;width:100%;margin:0 auto}
+.modes{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}
+.modes::-webkit-scrollbar{display:none}
+.mode{flex:none;height:36px;padding:0 13px;border-radius:18px;background:var(--c1);font-size:14px;font-weight:500;color:#d4d4d8;display:flex;align-items:center;gap:6px}
+.mode.on{background:#e9f8ff;color:#00232f}
+.think-t.on{background:#2a2350;color:#cbb8ff}
+.sep{width:1px;background:#333;margin:6px 2px;flex:none}
+.atts{display:flex;gap:8px;padding:0 4px 8px;flex-wrap:wrap}
+.att{position:relative;width:64px;height:64px;border-radius:12px;overflow:hidden}
+.att img{width:100%;height:100%;object-fit:cover;display:block}
+.att button{position:absolute;top:3px;right:3px;width:26px;height:26px;border-radius:50%;background:#000c;display:grid;place-items:center}
+.comp{background:var(--c1);border-radius:26px;padding:6px;display:flex;align-items:flex-end;gap:4px}
+.comp textarea{flex:1;background:none;border:0;outline:0;color:var(--ink);font:inherit;font-size:16px;line-height:1.4;resize:none;max-height:160px;padding:9px 4px}
+.comp textarea::placeholder{color:#9a9aa0}
+.cb{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#d7d7db;flex:none}
+.send{width:42px;height:42px;border-radius:50%;background:var(--cy);color:#001f2a;display:grid;place-items:center;flex:none}
+.send .st{display:none}.send.stop .st{display:block}.send.stop .ar{display:none}
+.amenu{display:flex;gap:8px;padding:0 4px 8px}
+.amenu button{flex:1;height:46px;border-radius:14px;background:var(--c1);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:500;font-size:15px}
+.foot{font-size:12px;color:#6c6c71;text-align:center;margin:6px 0 0}
+.tabs{display:flex;flex:none;border-top:1px solid #1c1c1f;background:#050506;padding-bottom:env(safe-area-inset-bottom)}
+.tab{flex:1;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:500;color:#8e8e93}
+.tab.on{color:var(--cy)}
+</style>
+<footer id="foot">
+  <div class="modes" role="group" aria-label="Режим">
+    <button class="mode" data-mode="chat">Чат</button>
+    <button class="mode" data-mode="math">Математика</button>
+    <button class="mode" data-mode="game">Игры</button>
+    <span class="sep"></span>
+    <button id="thinkBtn" class="mode think-t" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V17h5v-1.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/></svg>Думать</button>
+  </div>
+  <div id="attMenu" class="amenu" hidden>
+    <button id="camPick"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Камера</button>
+    <button id="galPick"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.7"/><path d="M20 16l-5-5-8 8.5"/></svg>Галерея</button>
+  </div>
+  <div id="atts" class="atts" hidden></div>
+  <form id="comp" class="comp" autocomplete="off">
+    <button type="button" id="attBtn" class="cb" aria-label="Прикрепить фото"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <textarea id="ta" rows="1" placeholder="Спроси что-нибудь" aria-label="Сообщение"></textarea>
+    <button type="button" id="micBtn" class="cb" aria-label="Голосовое сообщение"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
+    <button type="submit" id="send" class="send" aria-label="Отправить"><svg class="ar" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg><svg class="st" width="14" height="14" viewBox="0 0 14 14"><rect width="14" height="14" rx="3" fill="currentColor"/></svg></button>
+  </form>
+  <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+  <input type="file" id="galIn" accept="image/*" multiple hidden>
+  <p id="footTxt" class="foot">Работает на твоём телефоне и может ошибаться</p>
+</footer>
+
+<nav class="tabs" aria-label="Разделы">
+  <button class="tab" data-tab="chat"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>ИИ</button>
+  <button class="tab" data-tab="py"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg>Python</button>
+</nav>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.sh{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #1f1f22;flex:none}
+.sh b{flex:1;font-size:17px;font-weight:600}
+.sb{height:42px;padding:0 15px;border-radius:21px;background:var(--c1);font-size:14.5px;font-weight:500}
+.sb.pri{background:var(--cy);color:#001f2a}
+#tout{flex:1;margin:0;padding:14px;overflow-y:auto;font:14.5px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;background:#050506;color:#e8e8ea}
+#tout .e{color:var(--bad)}#tout .d{color:#7a7a80}#tout .i{color:var(--cy)}
+.tin{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #1f1f22;flex:none;background:#0c0c0e}
+.tin input{flex:1;height:46px;border-radius:14px;border:1px solid #333;background:#151517;color:var(--ink);font:16px var(--mono);padding:0 12px}
+.tbar{display:flex;gap:8px;padding:10px 12px;flex:none;flex-wrap:wrap}
+.sbody{flex:1;overflow-y:auto;padding:12px 16px 30px;max-width:760px;width:100%;margin:0 auto}
+.sbody h3{font-size:13px;color:var(--dim);font-weight:500;margin:22px 0 8px}
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--c1)}
+.row div{flex:1}.row small{display:block;color:var(--dim);font-size:13px;line-height:1.35}
+.sw{width:52px;height:32px;border-radius:16px;background:#3a3a3e;position:relative;flex:none;transition:background .2s}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw[aria-checked=true]{background:var(--cy)}.sw[aria-checked=true]::after{transform:translateX(20px)}
+.act{display:block;width:100%;text-align:left;padding:14px;border-radius:16px;background:var(--c1);margin-top:8px;font-weight:500}
+.act.bad{color:var(--bad)}
+.info{font-size:13px;color:var(--dim);line-height:1.5;margin:10px 2px 0}
+.plist{display:flex;flex-direction:column;gap:8px}
+.pi{display:flex;align-items:center;gap:6px;background:var(--c1);border-radius:14px;padding:4px 4px 4px 14px}
+.pi .po{flex:1;text-align:left;min-height:46px;font:15px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pi .po small{display:block;font:12.5px Inter,system-ui,sans-serif;color:var(--dim);white-space:normal}
+.pi .pd{width:44px;height:44px;display:grid;place-items:center;color:var(--dim);border-radius:12px}
+.vo,.dlg{position:fixed;inset:0;z-index:30;background:#000d;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+.vc,.dc{width:100%;max-width:520px;background:#141416;border:1px solid #26262a;border-radius:24px;padding:22px 18px 16px;text-align:center}
+.pulse{width:88px;height:88px;border-radius:50%;background:var(--cy);color:#001f2a;display:grid;place-items:center;margin:4px auto 14px;animation:vp 1.3s ease-in-out infinite}
+@keyframes vp{0%,100%{box-shadow:0 0 0 0 #1fbbee66}50%{box-shadow:0 0 0 18px #1fbbee00}}
+.vs{font-weight:600;font-size:17px;margin:0}
+.vt{min-height:1.6em;color:#cfcfd3;margin:8px 0 16px;font-size:16px;overflow-wrap:anywhere}
+.vb{display:flex;gap:10px}.vb .sb{flex:1;height:48px;border-radius:24px}
+.dc{text-align:left}.dc b{font-size:18px}.dc p{color:#cfcfd3;margin:8px 0 18px;font-size:15px}
+.toast{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);background:#2c2c2f;padding:9px 15px;border-radius:14px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:40;max-width:90vw;text-align:center}
+.toast.show{opacity:1}
+</style>
+<div id="term" class="sheet" hidden role="dialog" aria-label="Python">
+  <div class="sh"><b>Python</b><button id="tStop" class="sb">Стоп</button><button id="tAgain" class="sb">Заново</button><button id="tClose" class="sb">Закрыть</button></div>
+  <pre id="tout"></pre>
+  <div id="tFix" class="tbar" hidden><button id="tFixBtn" class="sb pri">Попросить ИИ исправить ошибку</button><button id="tCopy" class="sb">Копировать код</button></div>
+  <form id="tin" class="tin" hidden autocomplete="off"><input id="tinp" enterkeyhint="send" aria-label="Ввод для программы" placeholder="Введи ответ и нажми Enter" autocapitalize="off" autocomplete="off"><button class="sb pri">Ввод</button></form>
+</div>
+
+<div id="pick" class="sheet" hidden role="dialog" aria-label="Файлы">
+  <div class="sh"><b id="pickT">Мои файлы</b><button id="pickClose" class="sb">Закрыть</button></div>
+  <div class="sbody"><div id="plist" class="plist"></div></div>
+</div>
+
+<div id="sets" class="sheet" hidden role="dialog" aria-label="Настройки">
+  <div class="sh"><b>Настройки</b><button id="sClose" class="sb">Готово</button></div>
+  <div class="sbody">
+    <h3>Модель</h3>
+    <div id="mlist2" class="mlist"></div>
+    <button id="sLoad" class="act" hidden>Запустить выбранную модель</button>
+    <h3>Скорость</h3>
+    <div class="row"><div>Использовать видеокарту<small>Обычно быстрее. Если ИИ пишет ерунду или вылетает, выключи.</small></div><button id="gpuSw" class="sw" role="switch" aria-checked="true" aria-label="Использовать видеокарту"></button></div>
+    <h3>Фото</h3>
+    <div class="row"><div>Модуль зрения<small id="visTxt">Нужен, чтобы ИИ понимал фото. Скачивается один раз.</small></div><button id="visSw" class="sw" role="switch" aria-checked="false" aria-label="Модуль зрения"></button></div>
+    <h3>Приложение</h3>
+    <button id="instBtn" class="act" hidden>Установить на главный экран</button>
+    <button id="clrChat" class="act">Очистить чат</button>
+    <button id="delModels" class="act bad">Удалить скачанные модели</button>
+    <p id="engInfo" class="info"></p>
+  </div>
+</div>
+
+<div id="vo" class="vo" hidden role="dialog" aria-label="Голосовое сообщение">
+  <div class="vc">
+    <div class="pulse"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></div>
+    <p id="voS" class="vs">Говори…</p>
+    <p id="voT" class="vt"></p>
+    <div class="vb"><button id="voCancel" class="sb">Отмена</button><button id="voSend" class="sb pri">Отправить</button></div>
+  </div>
+</div>
+
+<div id="dlg" class="dlg" hidden role="dialog">
+  <div class="dc"><b id="dT"></b><p id="dX"></p><div class="vb"><button id="dNo" class="sb">Отмена</button><button id="dOk" class="sb pri">Да</button></div></div>
+</div>
+<div id="toast" class="toast" role="status"></div>
+
+<script type="module">
+{
+const APP = location.hostname === 'appassets.androidplatform.net';
+const N = window.OrionNative || null;
+const abs = p => new URL(p, location.href).href;
+const WL = APP ? abs('lib/wllama/') : 'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/';
+const PYB = APP ? abs('pyodide/') : 'https://cdn.jsdelivr.net/pyodide/v0.29.3/full/';
+const MODELS = [
+  {id:'q35-0.8b', name:'Быстрая', sub:'Qwen3.5 0.8B', size:'≈0,5 ГБ', repo:'unsloth/Qwen3.5-0.8B-GGUF', ctx:8192, note:'Отвечает быстро, но в сложных задачах часто ошибается.'},
+  {id:'q35-2b', name:'Умная', sub:'Qwen3.5 2B', size:'≈1,3 ГБ', repo:'unsloth/Qwen3.5-2B-GGUF', ctx:8192, rec:true, note:'Лучший баланс для телефона: нормально решает задачи и пишет игры.'},
+  {id:'q35-4b', name:'Максимум', sub:'Qwen3.5 4B', size:'≈2,7 ГБ', repo:'unsloth/Qwen3.5-4B-GGUF', ctx:8192, note:'Умнее всех, но заметно медленнее. Для телефона с 12 ГБ памяти.'}
+];
+const MODES = {
+  chat: {ph:'Спроси что-нибудь', t:0.7, p:0.8, pp:1.0, sys:'Ты — Орион Офлайн, дружелюбный ИИ-помощник. Ты работаешь прямо на телефоне пользователя, без интернета. Отвечай на языке пользователя (обычно по-русски), коротко и понятно. Если пользователь прислал фото, внимательно опиши, что на нём, и ответь на вопрос про него. Если чего-то не знаешь, честно скажи об этом.'},
+  math: {ph:'Напиши задачу или сфоткай её', t:0.6, p:0.95, pp:0, sys:'Ты — помощник по математике. Если задача на фото, сначала аккуратно перепиши её условие. Решай по шагам и коротко объясняй каждый шаг. Если это уравнение, проверь ответ подстановкой. Формулы пиши в LaTeX: внутри текста $...$, отдельной строкой $$...$$. В самом конце обязательно напиши строку «**Ответ:** ...». Отвечай по-русски.'},
+  game: {ph:'Какую игру на Python сделать?', t:0.6, p:0.95, pp:0, sys:'Ты пишешь простые и интересные игры на Python для новичков.\nПравила:\n1. Выдай ОДНУ полную программу в одном блоке ```python.\n2. Только стандартная библиотека Python (random, time, math). Не используй pygame, tkinter, turtle и os.system, если пользователь сам не попросил.\n3. Игра консольная: вывод через print(), ввод через input(). Проверяй ввод игрока, чтобы игра не падала от неправильного ответа.\n4. Все тексты в игре — на русском.\n5. Код должен запускаться сразу, без ошибок.\nПосле кода в 1–2 предложениях объясни, как играть.'}
+};
+const EXAMPLES = [
+  ['Математика', 'math', ['Реши уравнение 3x − 7 = 11', 'Найди площадь круга радиусом 5 см', 'Поезд ехал 3 часа со скоростью 80 км/ч. Какое расстояние он проехал?']],
+  ['Игры на Python', 'game', ['Сделай игру «Угадай число» от 1 до 100', 'Сделай крестики-нолики против компьютера', 'Сделай текстовый квест про побег из подземелья']]
+];
+const PY_EXAMPLES = [
+  {n:'Угадай число', f:'угадай_число.py', c:`import random
+
+print("Я загадал число от 1 до 100. Попробуй угадать!")
+secret = random.randint(1, 100)
+tries = 0
+while True:
+    s = input("Твоя догадка: ")
+    if not s.strip().isdigit():
+        print("Нужно ввести число.")
+        continue
+    guess = int(s)
+    tries += 1
+    if guess < secret:
+        print("Больше!")
+    elif guess > secret:
+        print("Меньше!")
+    else:
+        print(f"Угадал за {tries} попыток!")
+        break
+`},
+  {n:'Камень, ножницы, бумага', f:'кнб.py', c:`import random
+
+choices = ["камень", "ножницы", "бумага"]
+beats = {"камень": "ножницы", "ножницы": "бумага", "бумага": "камень"}
+me = you = 0
+print("Камень, ножницы, бумага! Играем до 3 побед.")
+while me < 3 and you < 3:
+    p = input("Твой ход (камень/ножницы/бумага): ").strip().lower()
+    if p not in choices:
+        print("Не понял, напиши одно из трёх слов.")
+        continue
+    c = random.choice(choices)
+    print("Компьютер:", c)
+    if p == c:
+        print("Ничья!")
+    elif beats[p] == c:
+        you += 1
+        print("Ты выиграл раунд!")
+    else:
+        me += 1
+        print("Компьютер выиграл раунд.")
+    print(f"Счёт: ты {you} — компьютер {me}")
+print("Ты победил!" if you == 3 else "Победил компьютер!")
+`},
+  {n:'Крестики-нолики', f:'крестики.py', c:`import random
+
+board = [" "] * 9
+lines = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
+
+
+def show():
+    for r in range(3):
+        print(" " + " | ".join(board[r * 3:r * 3 + 3]))
+        if r < 2:
+            print("---+---+---")
+
+
+def winner():
+    for a, b, c in lines:
+        if board[a] != " " and board[a] == board[b] == board[c]:
+            return board[a]
+    return None
+
+
+def computer():
+    for mark in ("O", "X"):
+        for a, b, c in lines:
+            cells = [board[a], board[b], board[c]]
+            if cells.count(mark) == 2 and cells.count(" ") == 1:
+                return (a, b, c)[cells.index(" ")]
+    if board[4] == " ":
+        return 4
+    return random.choice([i for i in range(9) if board[i] == " "])
+
+
+print("Ты играешь крестиками (X). Клетки пронумерованы так:")
+print(" 1 | 2 | 3")
+print(" 4 | 5 | 6")
+print(" 7 | 8 | 9")
+while True:
+    s = input("Твой ход (1-9): ").strip()
+    if not s.isdigit() or not 1 <= int(s) <= 9 or board[int(s) - 1] != " ":
+        print("Так нельзя, выбери свободную клетку от 1 до 9.")
+        continue
+    board[int(s) - 1] = "X"
+    if winner() or " " not in board:
+        break
+    board[computer()] = "O"
+    show()
+    if winner() or " " not in board:
+        break
+show()
+w = winner()
+print("Ты победил!" if w == "X" else "Компьютер победил!" if w == "O" else "Ничья!")
+`},
+  {n:'Викторина', f:'викторина.py', c:`import random
+
+questions = [
+    ("Сколько будет 7 * 8?", "56"),
+    ("Столица Франции?", "париж"),
+    ("Сколько сторон у шестиугольника?", "6"),
+    ("Самая большая планета Солнечной системы?", "юпитер"),
+    ("Сколько минут в 2 часах?", "120"),
+]
+random.shuffle(questions)
+score = 0
+for q, a in questions:
+    ans = input(q + " ").strip().lower()
+    if ans == a:
+        score += 1
+        print("Верно!")
+    else:
+        print("Неверно, правильный ответ:", a)
+print(f"Итог: {score} из {len(questions)}")
+`},
+  {n:'Калькулятор', f:'калькулятор.py', c:`print("Калькулятор. Напиши пример, например 2 + 3 * 4.")
+print("Пустая строка — выход.")
+while True:
+    s = input("> ").strip()
+    if not s:
+        break
+    if not all(ch in "0123456789+-*/(). %" for ch in s):
+        print("Можно только числа и + - * / ( )")
+        continue
+    try:
+        print("=", eval(s))
+    except Exception:
+        print("Не получилось посчитать.")
+`}
+];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY = 'orion-offline.v1', PKEY = 'orion-python.v1';
+let st = {model:'q35-2b', gpu:true, mode:'chat', think:false, chat:[], urls:{}, last:null, vis:{}, mm:{}, tab:'chat'};
+try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+if (!Array.isArray(st.chat)) st.chat = [];
+if (!MODES[st.mode]) st.mode = 'chat';
+if (!MODELS.some(m => m.id === st.model)) st.model = 'q35-2b';
+for (const k of ['urls', 'vis', 'mm']) st[k] = st[k] || {};
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { toast('Память браузера заполнена — очисти чат'); } };
+let ps = {files: {}, cur: ''};
+try { Object.assign(ps, JSON.parse(localStorage.getItem(PKEY) || '{}')); } catch (e) {}
+if (!ps.files || !Object.keys(ps.files).length) { ps.files = {[PY_EXAMPLES[0].f]: PY_EXAMPLES[0].c}; ps.cur = PY_EXAMPLES[0].f; }
+if (!(ps.cur in ps.files)) ps.cur = Object.keys(ps.files)[0];
+const psave = () => { try { localStorage.setItem(PKEY, JSON.stringify(ps)); } catch (e) {} };
+
+let wl = null, loaded = null, loading = false, busy = null, usedGpu = false, visionOn = false, cached = new Set(), libP = null;
+let atts = [];                 // photos waiting to be sent: {buf, thumb}
+const pics = new Map();        // message index -> ArrayBuffers of its photos (this session only)
+const log = $('#log'), ta = $('#ta'), main = $('#main');
+const model = () => MODELS.find(m => m.id === st.model);
+
+/* ---------------- small helpers ---------------- */
+let tt;
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('show'), 2400); }
+function copy(t, msg) { navigator.clipboard.writeText(t).then(() => toast(msg)).catch(() => toast('Не удалось скопировать')); }
+function screenOn(on) { try { if (N && N.keepScreenOn) N.keepScreenOn(!!on); } catch (e) {} wake(on); }
+let wakeL = null;
+async function wake(on) {
+  try { if (on && !wakeL && navigator.wakeLock) wakeL = await navigator.wakeLock.request('screen'); else if (!on && wakeL) { await wakeL.release(); wakeL = null; } } catch (e) {}
+}
+let dlgRes = null;
+function dialog(title, text, ok) {
+  $('#dT').textContent = title; $('#dX').textContent = text; $('#dOk').textContent = ok || 'Да';
+  $('#dlg').hidden = false;
+  return new Promise(r => { dlgRes = r; });
+}
+function closeDlg(v) { $('#dlg').hidden = true; if (dlgRes) { const r = dlgRes; dlgRes = null; r(v); } }
+$('#dOk').onclick = () => closeDlg(true);
+$('#dNo').onclick = () => closeDlg(false);
+const gb = n => n >= 1e9 ? (n / 1073741824).toFixed(1).replace('.', ',') + ' ГБ' : Math.round(n / 1048576) + ' МБ';
+
+/* ---------------- engine ---------------- */
+function lib() {
+  if (libP) return libP;
+  libP = location.hash === '#mock' ? Promise.resolve(mockLib()) : import(WL + 'index.js');
+  libP.catch(() => { libP = null; });
+  return libP;
+}
+const wasm = () => ({default: WL + 'wasm/wllama.wasm'});
+async function refreshCached() {
+  try {
+    const L = await lib();
+    const tmp = wl || new L.Wllama(wasm(), {logger: L.LoggerWithoutDebug});
+    const ms = await tmp.modelManager.getModels({includeInvalid: false});
+    cached = new Set(MODELS.filter(m => ms.some(x => x.url.includes('/' + m.repo + '/'))).map(m => m.id));
+  } catch (e) {}
+  drawModels();
+}
+async function resolveUrl(m, L) {
+  let last;
+  for (const q of ['Q4_K_M', 'Q4_K_S', 'Q4_0']) {
+    try { return (await L.getHFModelSource({repo: m.repo, quant: q})).url; }
+    catch (e) { last = e; if (!/No GGUF/i.test(String(e && e.message || e))) break; }
+  }
+  throw last;
+}
+async function findMmproj(repo) {
+  if (location.hash === '#mock') return {url: 'https://huggingface.co/' + repo + '/resolve/main/mmproj-F16.gguf', size: 668e6};
+  const r = await fetch('https://huggingface.co/api/models/' + repo + '/tree/main');
+  if (!r.ok) throw new Error('HF ' + r.status);
+  const list = (await r.json()).filter(f => f.type === 'file' && /mmproj.*\.gguf$/i.test(f.path));
+  const pick = list.find(f => /Q8_0/i.test(f.path)) || list.find(f => /F16/i.test(f.path) && !/BF16/i.test(f.path)) || list.find(f => /BF16/i.test(f.path)) || list[0];
+  return pick ? {url: 'https://huggingface.co/' + repo + '/resolve/main/' + pick.path, size: (pick.lfs && pick.lfs.size) || pick.size || 0} : null;
+}
+const mb = n => (n / 1048576).toFixed(0);
+function prog(text, frac) {
+  $('#prog').hidden = false;
+  $('#ptxt').textContent = text;
+  $('#barw').classList.toggle('ind', frac == null);
+  $('#pbar').style.width = frac == null ? '' : Math.round(frac * 100) + '%';
+}
+async function loadModel(id) {
+  if (loading) return;
+  const m = MODELS.find(x => x.id === id);
+  loading = true; $('#setupErr').hidden = true; status();
+  $('#dl').disabled = true; $('#sLoad').disabled = true;
+  setTab('chat'); showView(); main.scrollTop = 0;
+  screenOn(true);
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+  prog('Подготовка…', null);
+  try {
+    const L = await lib();
+    if (busy) busy.abort();
+    if (wl) { try { await wl.exit(); } catch (e) {} wl = null; loaded = null; visionOn = false; }
+    let url = st.urls[id];
+    if (!url) { prog('Ищу модель…', null); url = await resolveUrl(m, L); st.urls[id] = url; save(); }
+    const source = {url};
+    if (st.vis[id] && st.mm[id]) source.mmprojUrl = st.mm[id].url;
+    let done = false;
+    const opts = gpu => ({
+      n_ctx: m.ctx, jinja: true, reasoning_format: 'deepseek',
+      reasoning_budget_tokens: 1536, reasoning_budget_message: '\n\nДостаточно размышлений, пишу ответ.\n',
+      progressCallback: ({loaded: a, total: b}) => {
+        if (!b) return;
+        if (a >= b) { if (!done) { done = true; prog('Запускаю модель…', null); } }
+        else prog('Скачиваю: ' + mb(a) + ' из ' + mb(b) + ' МБ', a / b);
+      },
+      ...(gpu ? {} : {n_gpu_layers: 0})
+    });
+    const make = () => new L.Wllama(wasm(), {logger: L.LoggerWithoutDebug, parallelDownloads: 3, allowOffline: true});
+    wl = make();
+    usedGpu = !!(st.gpu && wl.isSupportWebGPU());
+    try {
+      await wl.loadModelFromUrl(source, opts(st.gpu));
+    } catch (e) {
+      if (!st.gpu || /download|fetch|network|HTTP/i.test(String(e && e.message || e))) throw e;
+      try { await wl.exit(); } catch (_) {}
+      prog('Видеокарта не подошла, запускаю на процессоре…', null);
+      wl = make(); usedGpu = false;
+      await wl.loadModelFromUrl(source, opts(false));
+    }
+    loaded = id; st.last = id; save(); cached.add(id);
+    visionOn = false;
+    try { visionOn = !!source.mmprojUrl && wl.supportInputModality('image'); } catch (e) {}
+    toast(visionOn ? 'Модель готова, фото тоже понимает' : 'Модель готова');
+  } catch (e) {
+    wl = null; loaded = null; visionOn = false;
+    const s = String(e && e.message || e);
+    let t = 'Не получилось запустить модель. ';
+    if (/fetch|network|Failed to|HTTP|offline/i.test(s)) t += 'Проверь интернет и попробуй снова.';
+    else if (/memory|OOM|allocate|Aborted/i.test(s)) t += 'Не хватает памяти телефона: закрой другие приложения или выбери модель поменьше.';
+    else t += 'Попробуй ещё раз или выбери другую модель.';
+    $('#setupErr').textContent = t + ' (' + s.slice(0, 160) + ')';
+    $('#setupErr').hidden = false;
+  } finally {
+    loading = false; screenOn(false);
+    $('#prog').hidden = true; $('#dl').disabled = false; $('#sLoad').disabled = false;
+    status(); showView(); drawModels(); drawVis();
+  }
+}
+function status() {
+  const m = MODELS.find(x => x.id === loaded);
+  $('#dot').className = 'dot' + (loaded ? ' on' : loading ? ' wait' : '');
+  $('#statTxt').textContent = loading ? 'Загрузка модели…' : m ? m.sub + (usedGpu ? ' · видеокарта' : ' · процессор') + (visionOn ? ' · фото' : '') : 'Модель не загружена';
+  $('#footTxt').textContent = m ? 'Работает на твоём телефоне (' + m.sub + ') и может ошибаться' : 'Работает на твоём телефоне и может ошибаться';
+  let info = 'Движок: wllama 4.0 (llama.cpp).';
+  if (wl && loaded) { try { info += ' Потоков процессора: ' + wl.getNumThreads() + (wl.isMultithread() ? '' : ' (однопоточный режим)') + '.'; } catch (e) {} }
+  info += ' Видеокарта: ' + (navigator.gpu ? 'есть' : 'нет') + '. Python: Pyodide 0.29' + (APP ? ' (встроен, работает без интернета)' : '') + '. ' + (APP ? 'Приложение' : 'Сайт') + ' v2.';
+  $('#engInfo').textContent = info;
+}
+
+/* ---------------- views and tabs ---------------- */
+function showView() {
+  const has = st.chat.length > 0;
+  $('#setup').hidden = !!loaded;
+  $('#home').hidden = !loaded || has;
+  log.hidden = !has;
+}
+function setTab(t) {
+  st.tab = t; save();
+  const py = t === 'py';
+  main.hidden = py; $('#foot').hidden = py; $('#pyv').hidden = !py;
+  $('#newBtn').hidden = py;
+  $('#ttlTxt').textContent = py ? 'Python' : 'Орион Офлайн';
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  if (py) { $('#pyEd').value = ps.files[ps.cur] ?? ''; $('#pyName').value = ps.cur; }
+}
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => { if (st.tab === 'py') pySaveNow(); setTab(b.dataset.tab); });
+function drawModels() {
+  const html = MODELS.map(m => '<button class="mc' + (m.id === st.model ? ' sel' : '') + '" data-mid="' + m.id + '" role="radio" aria-checked="' + (m.id === st.model) + '"><span class="rad"></span><span><b>' + esc(m.name) + '</b><span class="sz">' + esc(m.sub) + ' · ' + esc(m.size) + '</span>' + (m.rec ? '<span class="tag rec">советую</span>' : '') + (cached.has(m.id) ? '<span class="tag have">скачана</span>' : '') + (loaded === m.id ? '<span class="tag have">работает</span>' : '') + '<small>' + esc(m.note) + '</small></span></button>').join('');
+  $('#mlist').innerHTML = html; $('#mlist2').innerHTML = html;
+  $('#dl').textContent = cached.has(st.model) ? 'Запустить' : 'Скачать и запустить';
+  $('#sLoad').hidden = loaded === st.model;
+  $('#sLoad').textContent = cached.has(st.model) ? 'Запустить выбранную модель' : 'Скачать и запустить выбранную модель';
+}
+for (const el of [$('#mlist'), $('#mlist2')]) el.addEventListener('click', e => {
+  const b = e.target.closest('[data-mid]'); if (!b || loading) return;
+  st.model = b.dataset.mid; save(); drawModels(); drawVis();
+});
+$('#dl').onclick = () => loadModel(st.model);
+$('#sLoad').onclick = () => { $('#sets').hidden = true; loadModel(st.model); };
+function drawExamples() {
+  $('#exg').innerHTML = EXAMPLES.map(([h, mode, list]) => '<h3>' + esc(h) + '</h3>' + list.map(q => '<button class="ex" data-mode="' + mode + '" data-q="' + esc(q) + '">' + esc(q) + '</button>').join('')).join('');
+}
+$('#exg').addEventListener('click', e => {
+  const b = e.target.closest('[data-q]'); if (!b) return;
+  setMode(b.dataset.mode); ta.value = b.dataset.q; send();
+});
+
+/* ---------------- modes ---------------- */
+function setMode(m) { st.mode = m; st.think = m === 'math'; save(); drawModes(); }
+function drawModes() {
+  document.querySelectorAll('[data-mode].mode').forEach(b => b.classList.toggle('on', b.dataset.mode === st.mode));
+  $('#thinkBtn').classList.toggle('on', st.think); $('#thinkBtn').setAttribute('aria-pressed', st.think);
+  ta.placeholder = atts.length ? 'Что спросить про фото?' : MODES[st.mode].ph;
+}
+document.querySelector('.modes').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); });
+$('#thinkBtn').onclick = () => { st.think = !st.think; save(); drawModes(); toast(st.think ? 'Будет думать перед ответом: точнее, но дольше' : 'Отвечает сразу'); };
+
+/* ---------------- markdown + math ---------------- */
+function km(tex, disp) {
+  if (window.katex) { try { return katex.renderToString(tex, {displayMode: disp, throwOnError: false, output: 'html'}); } catch (e) {} }
+  return '<code>' + esc(tex) + '</code>';
+}
+function inl(s) {
+  return s.replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, '$1<i>$2</i>');
+}
+function mdText(p) {
+  const M = [];
+  p = p.replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$(?!\s)([^$\n]+?)(?<!\s)\$/g, (m, a, b, c, d) => {
+    M.push(km(a ?? b ?? c ?? d, a != null || b != null));
+    return '\u0000' + (M.length - 1) + '\u0000';
+  });
+  let out = '', list = null;
+  const close = () => { if (list) { out += '</' + list + '>'; list = null; } };
+  for (const raw of esc(p).split('\n')) {
+    const l = raw.replace(/\s+$/, '');
+    let m;
+    if (!l.trim()) { close(); continue; }
+    if ((m = l.match(/^#{1,4}\s+(.*)/))) { close(); out += '<h4>' + inl(m[1]) + '</h4>'; continue; }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(l)) { close(); out += '<hr>'; continue; }
+    if ((m = l.match(/^\s*[-*•]\s+(.*)/))) { if (list !== 'ul') { close(); out += '<ul>'; list = 'ul'; } out += '<li>' + inl(m[1]) + '</li>'; continue; }
+    if ((m = l.match(/^\s*(\d{1,3})[.)]\s+(.*)/))) { if (list !== 'ol') { close(); out += '<ol start="' + m[1] + '">'; list = 'ol'; } out += '<li>' + inl(m[2]) + '</li>'; continue; }
+    close(); out += '<p>' + inl(l) + '</p>';
+  }
+  close();
+  return out.replace(/\u0000(\d+)\u0000/g, (x, i) => M[+i] || '');
+}
+function blocks(src) {
+  const parts = String(src).split('```'), out = [];
+  for (let k = 1; k < parts.length; k += 2) {
+    const p = parts[k], nl = p.indexOf('\n');
+    let lang = '', code = p;
+    if (nl > -1 && /^[\w+#.-]*$/.test(p.slice(0, nl).trim())) { lang = p.slice(0, nl).trim().toLowerCase(); code = p.slice(nl + 1); }
+    out.push({lang, code: code.replace(/\n$/, ''), open: k === parts.length - 1});
+  }
+  return out;
+}
+const PLAY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>';
+const isPyBlock = b => /^(py|python|python3)$/.test(b.lang) || (!b.lang && /\b(print|input)\s*\(/.test(b.code));
+function md(src, mi, live) {
+  const parts = String(src).split('```'), bl = blocks(src);
+  return parts.map((p, k) => {
+    if (!(k % 2)) return mdText(p);
+    const i = (k - 1) / 2, b = bl[i], py = isPyBlock(b);
+    const btns = (live && b.open) ? '<span class="shim">пишет код…</span>' :
+      '<button data-copy="' + i + '" data-mi="' + mi + '">Копировать</button>' + (py ? '<button data-topy="' + i + '" data-mi="' + mi + '">В Python</button><button class="run" data-run="' + i + '" data-mi="' + mi + '">' + PLAY + 'Запустить</button>' : '');
+    return '<div class="code"><div class="ch"><span>' + esc(b.lang || 'код') + '</span>' + btns + '</div><pre><code>' + esc(b.code) + '</code></pre></div>';
+  }).join('');
+}
+
+/* ---------------- chat rendering ---------------- */
+const ICO = {
+  copy: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+  again: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
+  mic: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
+  x: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'
+};
+function bodyHTML(a, mi, live) {
+  let h = '';
+  if (a.th) {
+    const thinking = live && !a.c;
+    h += '<details class="think"' + (a.open ? ' open' : '') + '><summary>' + (thinking ? '<span class="shim">Думает…</span>' : 'Размышления') + ' <span>· ' + a.th.split(/\s+/).length + ' слов</span></summary><div>' + esc(a.th) + '</div></details>';
+  }
+  if (a.c) h += '<div class="md">' + md(a.c, mi, live) + '</div>';
+  else if (!a.th && live) h += '<span class="shim">' + (a.see ? 'Смотрю на фото…' : 'Читаю вопрос…') + '</span>';
+  if (a.cut) h += '<p class="note">Ответ упёрся в лимит длины. Напиши «продолжи».</p>';
+  if (a.stop) h += '<p class="note">Остановлено.</p>';
+  if (a.err) h += '<p class="note err">' + esc(a.err) + '</p>';
+  if (!live) h += '<div class="meta"><button data-act="copy" data-mi="' + mi + '" aria-label="Копировать ответ">' + ICO.copy + '</button>' + (mi === st.chat.length - 1 ? '<button data-act="again" data-mi="' + mi + '" aria-label="Ответить заново">' + ICO.again + '</button>' : '') + (a.tps ? '<span>скорость ' + a.tps.toFixed(1).replace('.', ',') + ' ток/с</span>' : '') + '</div>';
+  return h;
+}
+function msgHTML(m, i) {
+  if (m.r === 'u') {
+    const im = (m.imgs || []).length ? '<div class="pics">' + m.imgs.map(s => '<img alt="Фото" src="' + esc(s) + '">').join('') + '</div>' : '';
+    const tx = m.c ? '<div class="b">' + (m.voice ? '<span class="vm">' + ICO.mic + 'голосовое</span><br>' : '') + esc(m.c) + '</div>' : '';
+    return '<div class="m u">' + im + tx + '</div>';
+  }
+  return '<div class="m a" data-i="' + i + '">' + bodyHTML(m, i, false) + '</div>';
+}
+function render(bottom) {
+  log.innerHTML = st.chat.map(msgHTML).join('');
+  showView();
+  if (bottom && st.chat.length) main.scrollTop = main.scrollHeight;
+}
+let raf = 0;
+function paintLive(node, a, mi) {
+  if (raf) return;
+  raf = requestAnimationFrame(() => {
+    raf = 0;
+    const near = main.scrollHeight - main.scrollTop - main.clientHeight < 140;
+    const d = node.querySelector('.think'); if (d) a.open = d.open;
+    node.innerHTML = bodyHTML(a, mi, true);
+    const td = node.querySelector('.think div'); if (td) td.scrollTop = td.scrollHeight;
+    if (near) main.scrollTop = main.scrollHeight;
+  });
+}
+function paintFinal(node, a, mi) {
+  if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  const d = node.querySelector('.think'); if (d) a.open = d.open;
+  node.innerHTML = bodyHTML(a, mi, false);
+}
+
+/* ---------------- photos ---------------- */
+async function toJpeg(blob, max, q) {
+  const bmp = await createImageBitmap(blob);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  if (bmp.close) bmp.close();
+  return await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+}
+const blobUrl = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); });
+async function addPhoto(blob) {
+  if (atts.length >= 3) { toast('Можно до 3 фото за раз'); return; }
+  try {
+    const big = await toJpeg(blob, 1024, 0.86), small = await toJpeg(blob, 240, 0.7);
+    atts.push({buf: await big.arrayBuffer(), thumb: await blobUrl(small)});
+    drawAtts(); drawModes(); upd();
+  } catch (e) { toast('Не получилось открыть фото'); }
+}
+function drawAtts() {
+  $('#atts').hidden = !atts.length;
+  $('#atts').innerHTML = atts.map((a, i) => '<div class="att"><img alt="Фото ' + (i + 1) + '" src="' + esc(a.thumb) + '"><button type="button" data-rm="' + i + '" aria-label="Убрать фото">' + ICO.x + '</button></div>').join('');
+}
+$('#atts').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; atts.splice(+b.dataset.rm, 1); drawAtts(); drawModes(); upd(); });
+$('#attBtn').onclick = () => { $('#attMenu').hidden = !$('#attMenu').hidden; };
+$('#camPick').onclick = () => { $('#attMenu').hidden = true; $('#camIn').click(); };
+$('#galPick').onclick = () => { $('#attMenu').hidden = true; $('#galIn').click(); };
+for (const id of ['#camIn', '#galIn']) $(id).addEventListener('change', async e => {
+  for (const f of [...e.target.files].slice(0, 3)) await addPhoto(f);
+  e.target.value = '';
+  if (atts.length) { setTab('chat'); ta.focus(); }
+});
+async function ensureVision() {
+  if (visionOn) return true;
+  const m = MODELS.find(x => x.id === loaded) || model();
+  let mm = st.mm[m.id];
+  if (!mm) {
+    toast('Ищу модуль зрения…');
+    try { mm = await findMmproj(m.repo); } catch (e) { toast('Нужен интернет, чтобы один раз скачать модуль зрения'); return false; }
+    if (!mm) { toast('Для этой модели нет модуля зрения'); return false; }
+    st.mm[m.id] = mm; save();
+  }
+  const ok = await dialog('Модуль зрения', 'Чтобы ИИ понимал фото, нужно один раз докачать модуль зрения (' + (mm.size ? gb(mm.size) : 'около 0,6 ГБ') + '). Потом он работает без интернета.', 'Скачать');
+  if (!ok) return false;
+  st.vis[m.id] = true; save();
+  await loadModel(m.id);
+  return visionOn;
+}
+function drawVis() {
+  const m = model();
+  $('#visSw').setAttribute('aria-checked', !!st.vis[m.id]);
+  $('#visTxt').textContent = st.vis[m.id] ? (visionOn && loaded === m.id ? 'Включён: ИИ понимает фото.' : 'Включится при следующем запуске модели.') : 'Нужен, чтобы ИИ понимал фото. Скачивается один раз.';
+}
+$('#visSw').onclick = async () => {
+  const m = model();
+  if (st.vis[m.id]) {
+    const ok = await dialog('Выключить зрение?', 'Модель перезапустится без модуля зрения. Фото понимать не будет, зато запускается быстрее.', 'Выключить');
+    if (!ok) return;
+    st.vis[m.id] = false; save(); drawVis();
+    if (loaded === m.id) { $('#sets').hidden = true; loadModel(m.id); }
+    return;
+  }
+  if (loaded !== m.id) {
+    if (!st.mm[m.id]) { try { const mm = await findMmproj(m.repo); if (!mm) { toast('Для этой модели нет модуля зрения'); return; } st.mm[m.id] = mm; } catch (e) { toast('Нужен интернет, чтобы найти модуль зрения'); return; } }
+    st.vis[m.id] = true; save(); drawVis(); toast('Модуль зрения скачается при запуске модели'); return;
+  }
+  $('#sets').hidden = true; await ensureVision(); drawVis();
+};
+
+/* ---------------- voice ---------------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const nativeVoice = () => { try { return !!(N && N.hasVoice && N.hasVoice()); } catch (e) { return false; } };
+let vText = '', vFail = false, vTimer = 0, rec = null;
+function voS(t) { $('#voS').textContent = t; }
+function voT(t) { $('#voT').textContent = t; }
+function startVoice() {
+  if (busy) { toast('Подожди, пока ИИ ответит'); return; }
+  if (!nativeVoice() && !SR) { toast('Голосовой ввод тут недоступен'); return; }
+  vText = ''; vFail = false; clearTimeout(vTimer);
+  voS('Говори…'); voT(''); $('#vo').hidden = false;
+  if (nativeVoice()) { try { N.startVoice('ru-RU'); } catch (e) { onVoice('error', 'other'); } return; }
+  try {
+    rec = new SR(); rec.lang = 'ru-RU'; rec.interimResults = true; rec.continuous = false;
+    rec.onstart = () => onVoice('ready', '');
+    rec.onresult = e => { let f = '', p = ''; for (const r of e.results) { if (r.isFinal) f += r[0].transcript; else p += r[0].transcript; } if (f) onVoice('final', f); else onVoice('partial', p); };
+    rec.onerror = e => onVoice('error', e.error === 'not-allowed' ? 'perm' : e.error === 'no-speech' ? 'nomatch' : e.error === 'network' ? 'net' : 'other');
+    rec.onend = () => onVoice('end', '');
+    rec.start();
+  } catch (e) { onVoice('error', 'other'); }
+}
+function stopListening() {
+  try { if (nativeVoice()) N.stopVoice(); else if (rec) rec.abort(); } catch (e) {}
+  rec = null;
+}
+function onVoice(type, text) {
+  if ($('#vo').hidden) return;
+  if (type === 'ready') voS('Слушаю…');
+  else if (type === 'partial') { if (text) { voT(text); vText = text; } }
+  else if (type === 'final') { vText = text; voT(text); voS('Отправляю…'); clearTimeout(vTimer); vTimer = setTimeout(sendVoice, 700); }
+  else if (type === 'error') {
+    vFail = true;
+    voS({perm: 'Разреши доступ к микрофону, чтобы отправлять голосовые', nomatch: 'Не расслышал. Нажми «Отмена» и попробуй ещё раз', net: 'Для распознавания речи нужен интернет или офлайн-пакет русского языка', unavail: 'На телефоне нет распознавания речи', busy: 'Микрофон занят, попробуй ещё раз'}[text] || 'Не получилось распознать речь');
+  } else if (type === 'end') { if (!vText && !vFail) voS('Не расслышал. Нажми «Отмена» и попробуй ещё раз'); }
+}
+function sendVoice() {
+  clearTimeout(vTimer); stopListening();
+  $('#vo').hidden = true;
+  const t = vText.trim(); if (!t) return;
+  ta.value = t; send({voice: true});
+}
+function cancelVoice() { clearTimeout(vTimer); stopListening(); $('#vo').hidden = true; }
+$('#micBtn').onclick = startVoice;
+$('#voCancel').onclick = cancelVoice;
+$('#voSend').onclick = () => { if (vText.trim()) sendVoice(); else cancelVoice(); };
+
+/* ---------------- sending ---------------- */
+function history(list) {
+  const out = []; let size = 0;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const m = list[i];
+    if (m.r === 'a' && (m.err || !m.c)) continue;
+    let c = m.c || '';
+    if (m.r === 'u' && (m.imgs || []).length && !pics.has(i)) c = '(пользователь присылал фото) ' + c;
+    size += c.length;
+    if (size > 10000 && out.length) break;
+    out.unshift({role: m.r === 'u' ? 'user' : 'assistant', content: c, i});
+  }
+  while (out.length && out[0].role !== 'user') out.shift();
+  return out;
+}
+function splitThink(a) {
+  const i = a.c.indexOf('</think>');
+  if (i > -1) { a.th = (a.th + a.c.slice(0, i)).replace(/<\/?think>/g, '').trim(); a.c = a.c.slice(i + 8).replace(/^\s+/, ''); }
+  a.c = a.c.replace(/<\/?think>/g, '');
+}
+async function generate(a, node, mi) {
+  const mode = MODES[a.mode] || MODES.chat, think = !!a.think;
+  a.c = ''; a.th = ''; a.err = ''; a.stop = 0; a.cut = 0; a.tps = 0;
+  busy = new AbortController(); upd(); screenOn(true);
+  const h = history(st.chat.slice(0, mi));
+  const last = h[h.length - 1];
+  a.see = false;
+  const msgs = [{role: 'system', content: mode.sys}, ...h.map(x => {
+    const bufs = x === last && visionOn ? pics.get(x.i) : null;
+    if (bufs && bufs.length) { a.see = true; return {role: 'user', content: [...bufs.map(b => ({type: 'image', data: b.slice(0)})), {type: 'text', text: x.content || 'Что на этом фото?'}]}; }
+    return {role: x.role, content: x.content};
+  })];
+  try {
+    const stream = await wl.createChatCompletion({
+      messages: msgs, stream: true,
+      max_tokens: think ? 3584 : 2048,
+      temperature: think ? 1.0 : mode.t, top_p: think ? 0.95 : mode.p, top_k: 20, min_p: 0,
+      presence_penalty: think ? 1.0 : mode.pp,
+      chat_template_kwargs: {enable_thinking: think},
+      abortSignal: busy.signal
+    });
+    for await (const ch of stream) {
+      const c0 = ch && ch.choices && ch.choices[0], d = (c0 && c0.delta) || {};
+      if (d.reasoning_content) a.th += d.reasoning_content;
+      if (d.content) a.c += d.content;
+      if (ch && ch.timings && ch.timings.predicted_per_second) a.tps = ch.timings.predicted_per_second;
+      if (c0 && c0.finish_reason === 'length') a.cut = 1;
+      paintLive(node, a, mi);
+    }
+  } catch (e) {
+    const s = String(e && e.message || e);
+    if ((e && e.name === 'AbortError') || busy.signal.aborted) a.stop = 1;
+    else if (/kv_cache_full|context/i.test(s + (e && e.type || ''))) a.err = 'Чат стал слишком длинным для памяти модели. Начни новый чат (кнопка с карандашом).';
+    else a.err = 'Ошибка: ' + s.slice(0, 200);
+  }
+  splitThink(a);
+  busy = null; upd(); screenOn(false);
+  paintFinal(node, a, mi); save();
+}
+async function send(opt) {
+  opt = opt || {};
+  let text = ta.value.trim();
+  if ((!text && !atts.length) || busy) return;
+  if (!loaded) { toast(loading ? 'Подожди, модель ещё загружается' : 'Сначала скачай и запусти модель'); setTab('chat'); return; }
+  $('#attMenu').hidden = true;
+  if (atts.length && !visionOn) {
+    const ok = await ensureVision();
+    if (!ok) { toast('Без модуля зрения фото не отправить. Можно убрать фото и спросить текстом.'); return; }
+  }
+  const photos = atts; atts = []; drawAtts(); drawModes();
+  if (!text && photos.length) text = st.mode === 'math' ? 'Реши задачу с фото.' : 'Что на этом фото?';
+  const um = {r: 'u', c: text};
+  if (opt.voice) um.voice = true;
+  if (photos.length) um.imgs = photos.map(p => p.thumb);
+  st.chat.push(um);
+  if (photos.length) pics.set(st.chat.length - 1, photos.map(p => p.buf));
+  const a = {r: 'a', c: '', th: '', mode: st.mode, think: st.think};
+  st.chat.push(a); save();
+  ta.value = ''; grow(); setTab('chat'); render(true);
+  generate(a, log.lastElementChild, st.chat.length - 1);
+}
+function upd() {
+  const s = $('#send'), has = ta.value.trim() || atts.length, canV = nativeVoice() || !!SR;
+  s.classList.toggle('stop', !!busy);
+  s.setAttribute('aria-label', busy ? 'Остановить' : 'Отправить');
+  s.hidden = !(busy || has || !canV);
+  $('#micBtn').hidden = !!(busy || has) || !canV;
+}
+function grow() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 160) + 'px'; upd(); }
+ta.addEventListener('input', grow);
+ta.addEventListener('focus', () => { $('#attMenu').hidden = true; });
+ta.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); }
+});
+$('#comp').addEventListener('submit', e => { e.preventDefault(); if (busy) busy.abort(); else send(); });
+$('#newBtn').onclick = () => { if (busy) busy.abort(); st.chat = []; pics.clear(); save(); render(); toast('Новый чат'); };
+
+log.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !b.dataset.mi) return;
+  const mi = +b.dataset.mi, a = st.chat[mi]; if (!a) return;
+  if (b.dataset.copy != null) copy(blocks(a.c)[+b.dataset.copy].code, 'Код скопирован');
+  else if (b.dataset.run != null) runCode(blocks(a.c)[+b.dataset.run].code);
+  else if (b.dataset.topy != null) openInPython(blocks(a.c)[+b.dataset.topy].code);
+  else if (b.dataset.act === 'copy') copy(a.c, 'Ответ скопирован');
+  else if (b.dataset.act === 'again' && !busy) {
+    if (!loaded) { toast('Сначала запусти модель'); return; }
+    a.mode = st.mode; a.think = st.think;
+    generate(a, b.closest('.m.a'), mi);
+  }
+});
+
+/* ---------------- python editor ---------------- */
+const ed = $('#pyEd');
+let undoStack = [], undoT = 0;
+function pySaveNow() { if (!$('#pyv').hidden) ps.files[ps.cur] = ed.value; psave(); }
+ed.addEventListener('input', () => {
+  clearTimeout(undoT);
+  undoT = setTimeout(() => { undoStack.push(ps.files[ps.cur]); if (undoStack.length > 50) undoStack.shift(); ps.files[ps.cur] = ed.value; psave(); }, 600);
+});
+function insertText(t) {
+  const s = ed.selectionStart, e2 = ed.selectionEnd;
+  ed.setRangeText(t, s, e2, 'end');
+  ed.dispatchEvent(new Event('input'));
+}
+ed.addEventListener('keydown', e => {
+  if (e.key === 'Tab') { e.preventDefault(); insertText('    '); }
+  else if (e.key === 'Enter' && !e.isComposing) {
+    const s = ed.selectionStart, lineStart = ed.value.lastIndexOf('\n', s - 1) + 1;
+    const line = ed.value.slice(lineStart, s), ind = (line.match(/^[ \t]*/) || [''])[0];
+    const extra = /:\s*(#.*)?$/.test(line) ? '    ' : '';
+    e.preventDefault(); insertText('\n' + ind + extra);
+  }
+});
+const SYMS = ['⇥', ':', '(', ')', '"', "'", '=', '[', ']', '{', '}', '+', '-', '*', '/', '<', '>', '#', '_', ',', '.', '!'];
+$('#symbar').innerHTML = SYMS.map(s => '<button class="sym" data-s="' + esc(s) + '" aria-label="' + (s === '⇥' ? 'Отступ' : esc(s)) + '">' + esc(s) + '</button>').join('');
+$('#symbar').addEventListener('pointerdown', e => { if (e.target.closest('[data-s]')) e.preventDefault(); });
+$('#symbar').addEventListener('click', e => {
+  const b = e.target.closest('[data-s]'); if (!b) return;
+  const s = b.dataset.s;
+  if (document.activeElement !== ed) ed.focus();
+  insertText(s === '⇥' ? '    ' : s);
+});
+function uniqueName(base) {
+  let n = base.replace(/[\\/:*?"<>|]/g, '_'); if (!/\.py$/i.test(n)) n += '.py';
+  if (!(n in ps.files)) return n;
+  const stem = n.replace(/\.py$/i, '');
+  for (let i = 2; ; i++) if (!((stem + '_' + i + '.py') in ps.files)) return stem + '_' + i + '.py';
+}
+function openFile(name) { pySaveNow(); ps.cur = name; psave(); undoStack = []; setTab('py'); }
+function openInPython(code) {
+  pySaveNow();
+  const n = uniqueName('игра_от_ии.py'); ps.files[n] = code; ps.cur = n; psave(); undoStack = [];
+  setTab('py'); toast('Код открыт во вкладке Python');
+}
+$('#pyName').addEventListener('change', () => {
+  let n = $('#pyName').value.trim() || 'без_имени.py';
+  if (n === ps.cur) return;
+  if (!/\.py$/i.test(n)) n += '.py';
+  if (n in ps.files) { toast('Файл с таким именем уже есть'); $('#pyName').value = ps.cur; return; }
+  ps.files[n] = ed.value; delete ps.files[ps.cur]; ps.cur = n; psave();
+  $('#pyName').value = n; toast('Переименовано');
+});
+$('#pyRun').onclick = () => { pySaveNow(); runCode(ed.value); };
+$('#pyNew').onclick = () => { pySaveNow(); const n = uniqueName('новый.py'); ps.files[n] = '# Пиши свой код тут\nprint("Привет!")\n'; openFile(n); };
+$('#pyUndo').onclick = () => { if (!undoStack.length) { toast('Нечего отменять'); return; } ed.value = undoStack.pop(); ps.files[ps.cur] = ed.value; psave(); };
+$('#pyAsk').onclick = () => {
+  pySaveNow(); setTab('chat'); setMode('game');
+  ta.value = 'Вот мой код на Python:\n```python\n' + ed.value.slice(0, 6000) + '\n```\n'; grow(); ta.focus();
+  toast('Допиши вопрос и отправь');
+};
+function showPick(kind) {
+  $('#pickT').textContent = kind === 'ex' ? 'Примеры игр' : 'Мои файлы';
+  const items = kind === 'ex'
+    ? PY_EXAMPLES.map((x, i) => '<div class="pi"><button class="po" data-ex="' + i + '">' + esc(x.n) + '<small>' + esc(x.f) + '</small></button></div>')
+    : Object.keys(ps.files).map(n => '<div class="pi"><button class="po" data-open="' + esc(n) + '">' + esc(n) + '<small>' + (ps.files[n].split('\n').length) + ' строк' + (n === ps.cur ? ' · открыт' : '') + '</small></button><button class="pd" data-del="' + esc(n) + '" aria-label="Удалить ' + esc(n) + '">' + ICO.x + '</button></div>');
+  $('#plist').innerHTML = items.join('') || '<p class="info">Пока пусто</p>';
+  $('#pick').hidden = false;
+}
+$('#pyFiles').onclick = () => { pySaveNow(); showPick('files'); };
+$('#pyEx').onclick = () => showPick('ex');
+$('#pickClose').onclick = () => { $('#pick').hidden = true; };
+let delName = '', delAt = 0;
+$('#plist').addEventListener('click', e => {
+  const o = e.target.closest('[data-open]'), x = e.target.closest('[data-ex]'), d = e.target.closest('[data-del]');
+  if (o) { $('#pick').hidden = true; openFile(o.dataset.open); }
+  else if (x) { const ex = PY_EXAMPLES[+x.dataset.ex]; pySaveNow(); const n = uniqueName(ex.f); ps.files[n] = ex.c; $('#pick').hidden = true; openFile(n); toast('Нажми «Запустить», чтобы сыграть'); }
+  else if (d) {
+    const n = d.dataset.del;
+    if (delName !== n || Date.now() - delAt > 3000) { delName = n; delAt = Date.now(); toast('Нажми ещё раз, чтобы удалить ' + n); return; }
+    delete ps.files[n]; delName = '';
+    if (!Object.keys(ps.files).length) ps.files['новый.py'] = 'print("Привет!")\n';
+    if (!(ps.cur in ps.files)) ps.cur = Object.keys(ps.files)[0];
+    psave(); setTab('py'); showPick('files'); toast('Файл удалён');
+  }
+});
+
+/* ---------------- python runner ---------------- */
+let pw = null, sab = null, ctl = null, ib = null, pyReady = false, running = false, lastCode = '', lastErr = '', pyMain = null;
+const tout = $('#tout');
+function tw(s, cls) {
+  if (!s) return;
+  if (/\x1b\[2J|\x1bc|\x1b\[H\x1b\[J/.test(s)) { tout.textContent = ''; s = s.split(/\x1b\[2J|\x1bc|\x1b\[H\x1b\[J/).pop(); }
+  s = s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
+  const sp = document.createElement('span'); if (cls) sp.className = cls; sp.textContent = s;
+  tout.appendChild(sp);
+  while (tout.textContent.length > 200000 && tout.firstChild) tout.removeChild(tout.firstChild);
+  tout.scrollTop = tout.scrollHeight;
+}
+const isolated = () => self.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined';
+function pyWorker() {
+  if (pw) return pw;
+  sab = new SharedArrayBuffer(8 + 65536); ctl = new Int32Array(sab, 0, 2); ib = new Uint8Array(sab, 8);
+  pw = new Worker('py-worker.js');
+  pw.onmessage = onPy;
+  pw.onerror = e => { tw('\nPython не запустился: ' + (e.message || 'ошибка') + '\n', 'e'); running = false; updTerm(); };
+  pw.postMessage({t: 'init', sab});
+  return pw;
+}
+function cleanTb(s) {
+  const lines = String(s).split('\n').filter(l => !/\/lib\/python|_pyodide|pyodide\.asm|^\s*$/.test(l));
+  const i = lines.findIndex(l => /File "<exec>"/.test(l));
+  return (i > 0 ? ['Traceback (most recent call last):', ...lines.slice(i)] : lines).join('\n');
+}
+function onPy(e) {
+  const m = e.data;
+  if (m.t === 'ready') pyReady = true;
+  else if (m.t === 'out') tw(m.s);
+  else if (m.t === 'err') tw(m.s, 'e');
+  else if (m.t === 'in') { $('#tin').hidden = false; const i = $('#tinp'); i.value = ''; i.focus(); }
+  else if (m.t === 'done') finishRun();
+  else if (m.t === 'exc') failRun(m.s);
+  else if (m.t === 'fail') { running = false; stopPy(false); tw('\nНе удалось загрузить Python' + (APP ? '' : ' (при первом запуске нужен интернет)') + '. ' + m.s + '\n', 'e'); updTerm(); }
+}
+function finishRun() { running = false; $('#tin').hidden = true; tw('\n— Программа завершилась —\n', 'd'); updTerm(); }
+function failRun(s) { running = false; $('#tin').hidden = true; lastErr = cleanTb(s); tw('\n' + lastErr + '\n', 'e'); $('#tFix').hidden = false; updTerm(); }
+function updTerm() { $('#tStop').hidden = !running; $('#tAgain').hidden = running; }
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('не загрузился ' + src)); document.head.appendChild(s); }); }
+async function runOnMain(code) {
+  // fallback without SharedArrayBuffer: Python on the page itself, input() asks in a dialog
+  try {
+    if (!pyMain) {
+      if (!window.loadPyodide) await loadScript(PYB + 'pyodide.js');
+      pyMain = await loadPyodide({indexURL: PYB});
+    }
+    let lastLine = '';
+    const od = new TextDecoder(), edc = new TextDecoder();
+    pyMain.setStdout({write: b => { const s = od.decode(b, {stream: true}); tw(s); lastLine = (lastLine + s).split('\n').pop(); return b.length; }});
+    pyMain.setStderr({write: b => { tw(edc.decode(b, {stream: true}), 'e'); return b.length; }});
+    pyMain.setStdin({stdin: () => { const v = prompt(lastLine.trim() || 'Ввод для программы'); if (v == null) return null; tw(v + '\n', 'i'); lastLine = ''; return v; }});
+    const g = pyMain.globals.get('dict')(); g.set('__name__', '__main__');
+    try { await pyMain.runPythonAsync(code, {globals: g}); } finally { g.destroy(); }
+    finishRun();
+  } catch (e) { failRun(String(e && e.message || e)); }
+}
+function runCode(code) {
+  lastCode = code; lastErr = '';
+  $('#term').hidden = false; $('#tFix').hidden = true; $('#tin').hidden = true; tout.textContent = '';
+  if (/^\s*(import|from)\s+(pygame|tkinter|turtle|kivy)\b/m.test(code)) {
+    tw('Эта игра использует графическую библиотеку, здесь она не запустится.\nПопроси ИИ: «сделай консольную версию».\n', 'e');
+    $('#tFix').hidden = false; running = false; updTerm(); return;
+  }
+  running = true; updTerm();
+  if (!pyReady && !pyMain) tw('Запускаю Python… ' + (APP ? 'В первый раз это несколько секунд.' : 'В первый раз это 10–30 секунд.') + '\n', 'd');
+  if (!isolated()) { setTimeout(() => runOnMain(code), 50); return; }
+  pyWorker().postMessage({t: 'run', code});
+}
+function stopPy(msg) {
+  if (pw) { pw.terminate(); pw = null; pyReady = false; }
+  if (running && msg) tw('\n— Остановлено —\n', 'd');
+  running = false; $('#tin').hidden = true; updTerm();
+}
+$('#tin').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!ctl) return;
+  const v = $('#tinp').value;
+  const bytes = new TextEncoder().encode(v).slice(0, 65536);
+  ib.set(bytes); ctl[1] = bytes.length;
+  Atomics.store(ctl, 0, 1); Atomics.notify(ctl, 0);
+  tw(v + '\n', 'i'); $('#tin').hidden = true;
+});
+$('#tStop').onclick = () => stopPy(true);
+$('#tAgain').onclick = () => { stopPy(false); runCode(lastCode); };
+$('#tClose').onclick = () => { stopPy(false); $('#term').hidden = true; };
+$('#tCopy').onclick = () => copy(lastCode, 'Код скопирован');
+$('#tFixBtn').onclick = () => {
+  $('#term').hidden = true; stopPy(false);
+  setTab('chat'); setMode('game');
+  ta.value = 'Вот код на Python:\n```python\n' + lastCode.slice(0, 5000) + '\n```\nПри запуске ошибка:\n' + (lastErr || 'игра использует библиотеку, которой здесь нет').slice(-900) + '\nИсправь код и пришли его целиком.';
+  grow(); send();
+};
+
+/* ---------------- settings ---------------- */
+$('#setBtn').onclick = () => { drawModels(); drawVis(); status(); $('#sets').hidden = false; };
+$('#sClose').onclick = () => { $('#sets').hidden = true; };
+function drawGpu() { $('#gpuSw').setAttribute('aria-checked', !!st.gpu); }
+$('#gpuSw').onclick = () => {
+  st.gpu = !st.gpu; save(); drawGpu();
+  toast(st.gpu ? 'Видеокарта включена' : 'Только процессор');
+  if (loaded) { $('#sLoad').hidden = false; $('#sLoad').textContent = 'Перезапустить модель с новой настройкой'; }
+};
+$('#clrChat').onclick = () => { if (busy) busy.abort(); st.chat = []; pics.clear(); save(); render(); toast('Чат очищен'); };
+let delArm = 0;
+$('#delModels').onclick = async () => {
+  if (Date.now() - delArm > 4000) { delArm = Date.now(); $('#delModels').textContent = 'Нажми ещё раз, чтобы удалить'; return; }
+  delArm = 0; $('#delModels').textContent = 'Удалить скачанные модели';
+  try {
+    if (busy) busy.abort();
+    const L = await lib();
+    if (wl) { try { await wl.exit(); } catch (e) {} }
+    const tmp = new L.Wllama(wasm(), {logger: L.LoggerWithoutDebug});
+    await tmp.modelManager.clear();
+    wl = null; loaded = null; visionOn = false; cached = new Set(); st.vis = {}; save();
+    toast('Модели удалены');
+  } catch (e) { toast('Не удалось удалить'); }
+  status(); showView(); drawModels(); drawVis();
+};
+let instEv = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEv = e; $('#instBtn').hidden = false; });
+$('#instBtn').onclick = async () => { if (!instEv) return; instEv.prompt(); try { await instEv.userChoice; } catch (e) {} instEv = null; $('#instBtn').hidden = true; };
+
+/* ---------------- bridge for the Android app (voice, photos from the widget, back button) ---------------- */
+async function photoFromDataUrl(u) {
+  try { const b = await (await fetch(u)).blob(); await addPhoto(b); setTab('chat'); ta.focus(); toast('Фото прикреплено: задай вопрос или просто отправь'); }
+  catch (e) { toast('Не получилось получить фото'); }
+}
+window.OrionApp = {
+  voice: (type, text) => onVoice(type, text || ''),
+  photo: u => { photoFromDataUrl(u); },
+  action: a => {
+    if (a === 'voice') { setTab('chat'); startVoice(); }
+    else if (a === 'python') setTab('py');
+    else if (a === 'ask') { setTab('chat'); ta.focus(); try { if (N && N.showKeyboard) N.showKeyboard(); } catch (e) {} }
+  },
+  back: () => {
+    if (!$('#vo').hidden) { cancelVoice(); return true; }
+    if (!$('#dlg').hidden) { closeDlg(false); return true; }
+    if (!$('#term').hidden) { $('#tClose').click(); return true; }
+    if (!$('#pick').hidden) { $('#pick').hidden = true; return true; }
+    if (!$('#sets').hidden) { $('#sets').hidden = true; return true; }
+    if (!$('#attMenu').hidden) { $('#attMenu').hidden = true; return true; }
+    if (st.tab === 'py') { pySaveNow(); setTab('chat'); return true; }
+    return false;
+  }
+};
+
+/* ---------------- mock (to test the page without a model: add #mock to the address) ---------------- */
+function mockLib() {
+  class Wllama {
+    constructor() { this.modelManager = {getModels: async () => mockLib.have ? [{url: 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/x.gguf'}] : [], clear: async () => { mockLib.have = false; }}; this.mm = false; }
+    isSupportWebGPU() { return false; } getNumThreads() { return 4; } isMultithread() { return true; }
+    supportInputModality() { return this.mm; }
+    async exit() {}
+    async loadModelFromUrl(src, o) { this.mm = !!src.mmprojUrl; for (let i = 0; i <= 10; i++) { o.progressCallback({loaded: i * 130e6, total: 1300e6}); await new Promise(r => setTimeout(r, 40)); } mockLib.have = true; }
+    async createChatCompletion(o) {
+      const think = o.chat_template_kwargs.enable_thinking, sys = o.messages[0].content, last = o.messages[o.messages.length - 1];
+      const img = Array.isArray(last.content);
+      const ans = img ? 'На фото задача: $2x + 4 = 10$. Значит $x = 3$.\n\n**Ответ:** $x = 3$' : /игры/.test(sys) ? 'Вот игра:\n```python\nimport random\nn = random.randint(1, 100)\nprint("Я загадал число от 1 до 100")\nwhile True:\n    s = input("Твоя догадка: ")\n    if not s.isdigit():\n        print("Нужно число")\n        continue\n    g = int(s)\n    if g < n: print("Больше")\n    elif g > n: print("Меньше")\n    else:\n        print("Угадал!")\n        break\n```\nВводи числа, пока не угадаешь.' : 'Переносим 7: $3x = 18$, значит\n$$x = \\frac{18}{3} = 6$$\nПроверка: $3\\cdot 6 - 7 = 11$.\n\n**Ответ:** $x = 6$';
+      const th = think ? 'Нужно решить линейное уравнение, переношу слагаемое и делю на коэффициент.' : '';
+      const sig = o.abortSignal;
+      return (async function* () {
+        for (const w of th.split(/(?<= )/)) { if (sig.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; } await new Promise(r => setTimeout(r, 15)); yield {choices: [{delta: {reasoning_content: w}}]}; }
+        for (const w of ans.match(/[\s\S]{1,6}/g)) { if (sig.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; } await new Promise(r => setTimeout(r, 12)); yield {choices: [{delta: {content: w}}]}; }
+        yield {choices: [{delta: {}, finish_reason: 'stop'}], timings: {predicted_per_second: 9.4}};
+      })();
+    }
+  }
+  return {Wllama, LoggerWithoutDebug: {}, getHFModelSource: async ({repo}) => ({url: 'https://huggingface.co/' + repo + '/resolve/main/x.gguf'})};
+}
+
+/* ---------------- start ---------------- */
+drawModes(); drawGpu(); drawExamples(); drawModels(); drawVis(); render(true); status(); grow();
+setTab(st.tab === 'py' ? 'py' : 'chat');
+const crashedNow = /[?&]crashed=1/.test(location.search);
+if (crashedNow) { $('#setupErr').textContent = 'Модель не поместилась в память телефона и приложение перезапустилось. Закрой другие приложения или выбери модель поменьше, потом нажми «Запустить».'; $('#setupErr').hidden = false; }
+refreshCached().then(() => { if (!crashedNow && st.last && cached.has(st.last) && !loaded && !loading) { st.model = st.last; drawModels(); loadModel(st.last); } });
+}
+</script>
+</body>
+</html>
