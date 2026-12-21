@@ -1,0 +1,27 @@
+{
+  "_doc": "Payback 3 menu config. Every value here depends on the exact game build. null = unknown, the feature stays disabled. How to find each value: README.md, sections RE-1..RE-4.",
+  "game_version": null,
+  "game_module": null,
+  "game_build_id": null,
+  "game_module_size": null,
+
+  "functions": {
+    "_doc": "Function start addresses. Either rva (ELF vaddr as a hex string, IDA image base 0; in Ghidra subtract its default base 0x100000) or aob (+ aob_offset, resolve: none|adrp|branch).",
+    "spawn_vehicle": { "rva": null, "aob": null, "aob_offset": 0, "resolve": "none" },
+    "give_weapon":   { "rva": null, "aob": null, "aob_offset": 0, "resolve": "none" }
+  },
+
+  "pointers": {
+    "_doc": "Pointer chains, Cheat Engine style: base -> [[base]+o0]+o1 ... The last offset is not dereferenced. local_player must end at the slot holding the player object pointer; player_position at float[3].",
+    "local_player":    { "base": { "rva": null, "aob": null, "aob_offset": 0, "resolve": "none" }, "offsets": [] },
+    "player_position": { "base": { "rva": null, "aob": null, "aob_offset": 0, "resolve": "none" }, "offsets": [] }
+  },
+
+  "wanted": {
+    "_doc": "Chain to the wanted-level value. type: int32|float|uint8. max_stars 6 comes from press reports about Payback 3, confirm in game.",
+    "base": { "rva": null, "aob": null, "aob_offset": 0, "resolve": "none" },
+    "offsets": [],
+    "type": "int32",
+    "max_stars": 6
+  }
+}
