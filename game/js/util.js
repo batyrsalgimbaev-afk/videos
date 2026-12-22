@@ -20,7 +20,9 @@ export function noiseTexture(n=256){
       const m=lerp(lerp(d(0,0),d(1,0),f(a)),lerp(d(0,1),d(1,1),f(a)),f(b));s+=(k?-Math.abs(m)*1.3+.3:m*1.2)*amp[k]});
     v[y*n+x]=s;lo=Math.min(lo,s);hi=Math.max(hi,s)}
   const px=new Uint8Array(n*n*4);for(let i=0;i<n*n;i++){const c=(v[i]-lo)/(hi-lo)*255;px[i*4]=px[i*4+1]=px[i*4+2]=c;px[i*4+3]=255}
-  const t=new THREE.DataTexture(px,n,n);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t}
+  const t=new THREE.DataTexture(px,n,n);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;t.anisotropy=4;return t}
+// та же выборка шума на CPU: физика знает, где лужи
+export function sampleNoise(tex,u,v){const n=tex.image.width,d=tex.image.data;u=(u-Math.floor(u))*n-.5;v=(v-Math.floor(v))*n-.5;const x=Math.floor(u),y=Math.floor(v),a=u-x,b=v-y,g=(i,j)=>d[(((y+j)%n+n)%n*n+((x+i)%n+n)%n)*4]/255;return lerp(lerp(g(0,0),g(1,0),a),lerp(g(0,1),g(1,1),a),b)}
 
 // Лепка из SDF (surface nets): даёт гладкие «скульптурные» формы без швов
 export function sculpt(sdf,min,max,n,color){
