@@ -67,7 +67,7 @@ export function buildLevel(scene,M){
   const cz=(s,f,y)=>cheeses.push({...P(s,f),y,got:false});
   const line=(s,f0,f1,n,y)=>{for(let i=0;i<n;i++)cz(s,f0+(f1-f0)*i/Math.max(1,n-1),y)};
   const arc=(s,f0,f1,n,y,h)=>{for(let i=0;i<n;i++){const t=(i+.5)/n;cz(s,f0+(f1-f0)*t,y+Math.sin(t*Math.PI)*h)}};
-  const wp=(s,f,hop=0,o={})=>path.push({...P(s,f),hop,...o});
+  const wp=(s,f,hop=0,o={})=>path.push({...P(s,f),yaw:F.yaw,hop,...o});
   const check=(s,f,y,w,yaw=F.yaw)=>{const p=P(s,f),c={...p,y,yaw,fyaw:F.yaw,w:w/2+.5,i:checks.length,on:false,flags:[]};checks.push(c);
     for(const e of[-1,1]){B.add('beam',new THREE.CylinderGeometry(.06,.08,2.6,10),mat(s+e*w/2,y+1.3,f),C.brown);B.add('gold',ball,mat(s+e*w/2,y+2.66,f));B.add('beam',base,mat(s+e*w/2,y+.035,f),C.brown);ao(s+e*w/2,y,f,.1,.1);cyls.push({...P(s+e*w/2,f),r:.1,y0:y,y1:y+2.6});
       const g=new THREE.PlaneGeometry(.95,.6,8,1).translate(.5,0,0),m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:C.white,side:2,roughness:.8}));m.castShadow=true;m.applyMatrix4(mat(s+e*w/2,y+2.25,f,e>0?0:Math.PI));scene.add(m);c.flags.push(m);flags.push(m)}};
@@ -114,7 +114,13 @@ export function buildLevel(scene,M){
   plat(0,80.8,95,17,3,{col:C.blue});check(0,82.5,3,8);fence(-8.25,81.1,-8.25,94.7,3);fence(8.25,81.1,8.25,94.7,3);fence(2.6,94.7,8.25,94.7,3,1);for(const s of[-7.8,7.8])lantern(s,81.6,3);
   pyramid(5.4,90,3,3);prop('ball',-6,3.85,86);prop('barrel',-6.6,3.55,90);wp(0,86);wp(0,94.2);
   // ───── 2. Живой верёвочный мост, качели, паромы ─────
-  Object.assign(F,{...P(0,94),yaw:F.yaw+.6});
+  // «Углы»: соседние площадки сбоку — наклонись и прыгни вбок
+  Object.assign(F,P(0,94));checks[checks.length-1].tip='Наклонись и прыгни вбок!';
+  {const y=3,Z=[[0,2.4,10.8,0],[6.9,7.2,15.6,.06],[0,12.2,20.6,-.05],[-6.9,17.2,25.6,.05],[0,22.2,30.6,0]];Z.forEach(([s,a,b,yw],i)=>plat(s,a,b,6,y+[0,.12,.24,.12,0][i],{yaw:yw,col:[C.yellow,C.teal,C.red,C.yellow,C.teal][i]}));
+    for(let i=0;i<4;i++){const a=Z[i],b=Z[i+1];for(const t of[.35,.65])cz(a[0]+(b[0]-a[0])*t,(a[2]-1+b[1]+2)/2,y+1.9+i*.12)}}
+  wp(0,-.2,.35);wp(0,8,.55,{side:1});wp(6.9,13,.55,{side:-1});wp(0,18,.55,{side:-1});wp(-6.9,23,.55,{side:1});wp(0,30.1,.4,{keep:1});
+  plat(0,32.8,40.2,11,3,{col:C.blue});check(0,34.2,3,7);fence(-5.25,33.1,-5.25,39.9,3);fence(5.25,33.1,5.25,39.9,3);wp(0,37.2);
+  Object.assign(F,{...P(0,39.2),yaw:F.yaw+.6});
   bridge(.2,21,3,3.03,1.5);line(0,4,18,5,2.6);
   plat(0,21,35,14,3,{col:C.yellow});check(0,23.2,3,7);fence(-6.75,21.3,-6.75,34.7,3);fence(6.75,21.3,6.75,34.7,3);fence(-6.75,34.7,-2.4,34.7,3,2);fence(2.4,34.7,6.75,34.7,3,1);lantern(-6.2,34.2,3);lantern(6.2,34.2,3);
   for(let i=0;i<8;i++)prop('domino',-3.8+i*.2,3.65,26+i*.75,Math.PI/2*0);pyramid(4.4,30,3,2);prop('ball',3.4,3.85,26);

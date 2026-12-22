@@ -42,10 +42,13 @@ const inp={x:0,y:0,hop:false};
 const G=22,VMAX=8.4;
 function place(c){S.pos.set(c.x,c.y,c.z);S.yaw=S.camYaw=c.yaw;S.camY=c.y;S.v=S.vl=S.vy=S.lean=S.lv=S.over=S.rev=S.flip=S.flips=S.boost=S.buf=0;S.air=false;S.ground=null;S.charge=-1;S.topple=null;S.pend=0;S.kick.set(0,0,0);S.safeY=c.y;S.inv=1;S.dead=0;S.pan=0;mouse.reset()}
 function topOf(b,x,z){const dx=x-b.x,dz=z-b.z,c=Math.cos(b.yaw),s=Math.sin(b.yaw);return b.y+b.hy-clamp(dx*s+dz*c,-b.hz,b.hz)*b.slope+clamp(dx*c-dz*s,-b.hx,b.hx)*(b.roll||0)}
-function groundAt(x,z,y,step,mar){let best=null,by=-1e9;for(const b of L.solids){if(b.off)continue;const dx=x-b.x,dz=z-b.z,c=Math.cos(b.yaw),s=Math.sin(b.yaw);if(Math.abs(dx*c-dz*s)>b.hx+mar||Math.abs(dx*s+dz*c)>b.hz+mar)continue;const top=topOf(b,x,z);if(top<=y+step&&top>by){by=top;best=b}}return best&&{b:best,y:by}}
+// Опора под круглым ободом: за кромкой колесо ещё держится и опускается по дуге
+function groundAt(x,z,y,step){let best=null,by=-1e9;const fx=-Math.sin(S.yaw),fz=-Math.cos(S.yaw);for(const b of L.solids){if(b.off)continue;const dx=x-b.x,dz=z-b.z;if(dx*dx+dz*dz>(b.hx+b.hz+1)**2)continue;const c=Math.cos(b.yaw),s=Math.sin(b.yaw),lx=dx*c-dz*s,lz=dx*s+dz*c,ox=lx-clamp(lx,-b.hx,b.hx),oz=lz-clamp(lz,-b.hz,b.hz);
+  let al=0,la=0,top=topOf(b,x,z);if(ox||oz){const wx=ox*c+oz*s,wz=-ox*s+oz*c;al=wx*fx+wz*fz;la=-wx*fz+wz*fx;if(Math.abs(al)>.47||Math.abs(la)>.27)continue;top-=R-Math.sqrt(R*R-al*al)}
+  if(top<=y+step&&top>by){by=top;best={b,al,la,y:top}}}return best}
 function topple(dir,hard){if(S.topple||S.air&&!hard)return;S.topple={t:0,dir:dir||1,from:S.lean};S.charge=-1;S.flip=0;S.v*=.3;S.vl*=.3;S.boost=0;sfx.squeak();setTimeout(sfx.crash,260)}
 function knock(nx,nz,p,up=3){S.kick.set(nx*p,0,nz*p);if(S.topple)return;S.vy=up;S.air=true;S.ground=null;S.v*=.2;S.vl=0;S.flip=0;S.pend=Math.sign(nx*Math.cos(S.yaw)-nz*Math.sin(S.yaw))||1;S.inv=.5;S.shake=.5;S.slow=.12;sfx.crash();fx.spark(S.pos.x,S.pos.y+.8,S.pos.z,16)}
-function hop(c){if(S.topple||S.dead||(S.air&&S.airT>.12))return;S.vy=lerp(4.8,10.6,c)+Math.max(0,S.slopeV||0)+(S.ground?.vy>0?S.ground.vy*.6:0);if(S.ground?.float)S.ground.ovy-=2+c*3;if(S.ground?.bridge)S.ground.bridge.vel[S.ground.bi]-=2+c*3;S.air=true;S.ground=null;S.airT=1;S.flips=0;sfx.hop(c);fx.dust(S.pos.x,S.pos.y,S.pos.z,4+c*6|0)}
+function hop(c){if(S.topple||S.dead||(S.air&&S.airT>.12))return;const tilt=clamp(Math.sin(S.lean),-.95,.95),side=Math.abs(tilt)<.12?0:tilt;S.vl+=side*lerp(4.8,9.8,c);S.lv*=.35;if(Math.abs(side)>.5&&c>.25)toastOnce('Боковой прыжок!');S.vy=lerp(4.8,10.6,c)*(1-.22*side*side)+Math.max(0,S.slopeV||0)+(S.ground?.vy>0?S.ground.vy*.6:0);if(S.ground?.float)S.ground.ovy-=2+c*3;if(S.ground?.bridge)S.ground.bridge.vel[S.ground.bi]-=2+c*3;S.air=true;S.ground=null;S.airT=1;S.flips=0;sfx.hop(c);fx.dust(S.pos.x,S.pos.y,S.pos.z,4+c*6|0)}
 function flip(){if(S.flip>0||S.topple||S.dead)return;S.flip=.0001;sfx.up()}
 // удар о твёрдое тело: обмен импульсом с учётом массы
 function onHit(p,v,m){sfx.knock(Math.min(1,v/8)*(p.kind==='ball'?.6:1),p.kind);if(S.topple||S.dead||S.mode!=='play')return;const k=m/(m+9)*(p.kind==='ball'?.4:1);S.v*=1-k;S.shake=Math.max(S.shake,Math.min(.35,v*.03));if(v>4){const b=p.body.position;fx.dust(b.x,b.y-.3,b.z,2)}}
@@ -68,12 +71,17 @@ function step(dt){
   else if(Math.abs(iy)>.1)S.v+=clamp(iy*vm*.9-S.v,-2.4*dt,2.4*dt);
   // руление. Гироскоп: на скорости колесо устойчиво, на месте вихляет
   const sp=Math.abs(S.v),b=smooth(.8,4,sp);
-  if(!S.air&&Math.abs(ix)>.86&&sp>4.5)S.over+=dt*(1+S.wet*.4);else S.over=Math.max(0,S.over-dt*2.5);
-  const ov=smooth(1.45,2.6,S.over),lt=ix*(.12+.44*b+ov*.75)+S.vl*.045;S.pan=damp(S.pan,ov>.05||T?1:0,8,dt);
-  if(!T){const wob=(1-b)*(sp>.15&&sp<2?1:0)*Math.sin(S.t*9)*.9;S.lv+=((lt-S.lean)*(S.air?22:lerp(34,58,b))-S.lv*lerp(5.2,9,b)+wob)*dt;S.lean+=S.lv*dt;if(Math.abs(S.lean)>1&&!S.air)topple(Math.sign(S.lean))}
-  const dir=S.v<-.3?-1:1,d=-ix*(lerp(2.1,1.85,b)*lerp(1,dir,b))*(S.air?.55:1)*dt;S.yaw+=d;
+  // Наклон — перевёрнутый маятник: стик заваливает, мышонок выравнивает, тяжесть тянет вниз.
+  // До ~70% стика держится дуга, до упора колесо валится, контрруль его спасает.
+  const cr=S.charge>=0?1:0;S.pan=damp(S.pan,T||Math.abs(S.lean)>.74?1:0,9,dt);
+  if(!T){if(S.air)S.lv+=(ix*7-S.lean*3-S.lv*3)*dt;
+    else{const hold=ix*S.lean>.02,cap=(hold?1:1.7)*lerp(6,8.2,b)*(1-.25*S.wet),tq=lerp(3.4,9.4,Math.max(b,cr))+cr*2.5,grav=lerp(4.6,2,b);S.lv+=(ix*tq+grav*Math.sin(S.lean)-cap*Math.tanh(S.lean/.42)-S.lv*4.4)*dt}
+    S.lean+=S.lv*dt;if(S.air)S.lean=clamp(S.lean,-1.25,1.25);else if(Math.abs(S.lean)>1.15)topple(Math.sign(S.lean))}
+  // колесо само заворачивает туда, куда наклонено
+  const dir=S.v<-.3?-1:1,sl=Math.sin(S.lean),d=-(S.air?sl*.7+ix*.35:(sl*3.1*b*dir*(ix*sl>.02?1:.5)+ix*2.1*(1-b))*(1-.72*cr))*dt;S.yaw+=d;
+  if(S.air)S.vl=clamp(S.vl+ix*2.6*dt,-9,9);
   // занос: скорость сохраняет направление, сцепление её доворачивает
-  {const c=Math.cos(d),s=Math.sin(d),v=S.v*c-S.vl*s,l=S.v*s+S.vl*c;S.v=v;S.vl=l;{const slip=Math.abs(ix)>.8&&sp>6.4?1:0,gr=S.air?4:lerp(lerp(11,3.1,slip),1.5,S.wet*.75),e=S.vl*(1-Math.exp(-gr*dt));S.vl-=e;S.v+=Math.sign(S.v)*Math.abs(e)*.62*(Math.abs(S.v)<vm+1?1:0)}}
+  {const c=Math.cos(d),s=Math.sin(d),v=S.v*c-S.vl*s,l=S.v*s+S.vl*c;S.v=v;S.vl=l;{const slip=Math.abs(S.lean)>.62&&sp>6?1:0,gr=S.air?.15:lerp(lerp(11,3.1,slip),1.5,S.wet*.75),e=S.vl*(1-Math.exp(-gr*dt));S.vl-=e;S.v+=Math.sign(S.v)*Math.abs(e)*(S.air?0:.5)*(Math.abs(S.v)<vm+1?1:0)}}
   fx_=-Math.sin(S.yaw);fz=-Math.cos(S.yaw);const rx=Math.cos(S.yaw),rz=-Math.sin(S.yaw);
   let mx=fx_*S.v+rx*S.vl+S.kick.x,mz=fz*S.v+rz*S.vl+S.kick.z;S.kick.multiplyScalar(Math.exp(-(S.air?.8:5)*dt));
   if(S.ground){S.pos.x+=S.ground.vx*dt;S.pos.z+=S.ground.vz*dt;S.pos.y+=S.ground.vy*dt}
@@ -81,13 +89,15 @@ function step(dt){
   if(S.air){S.vy-=G*dt*(S.vy>0?1:1.08);S.pos.y+=S.vy*dt;S.airT+=dt}
   if(S.flip>0){S.flip+=dt/.52;if(S.flip>=1){S.flip=0;S.flips++;fx.spark(S.pos.x,S.pos.y+1,S.pos.z,14,[3,7,6],5)}}
   // земля
-  if(!S.dead){const g=groundAt(S.pos.x,S.pos.z,S.pos.y,S.air?.3:.3,S.air&&S.vy<0?.26:.06),hold=g&&(g.b.bridge||g.b.float?.5:.26);
-    if(g&&(S.air?(S.vy<=0&&S.pos.y<=g.y):S.pos.y-g.y<hold)){const was=S.air,vy=S.vy;S.slopeV=g.b.slope?-S.v*g.b.slope*(Math.sin(g.b.yaw)*fx_+Math.cos(g.b.yaw)*fz):0;S.pos.y=was?g.y:damp(S.pos.y,g.y,g.b.dynamic?70:40,dt);S.ground=g.b;S.air=false;S.airT=0;S.vy=0;S.safeY=g.y;S.wet=g.b.slope||g.b.dynamic?0:puddle(S.pos.x,S.pos.z);
+  if(!S.dead){const g=groundAt(S.pos.x,S.pos.z,S.pos.y,S.air&&S.vy<0?.45:.3),hold=g&&(g.b.bridge||g.b.float?.5:.27);
+    if(g&&(S.air?(S.vy<=0&&S.pos.y<=g.y):S.pos.y-g.y<hold)){const was=S.air,vy=S.vy;S.slopeV=g.b.slope?-S.v*g.b.slope*(Math.sin(g.b.yaw)*fx_+Math.cos(g.b.yaw)*fz):0;S.pos.y=was?g.y:damp(S.pos.y,g.y,g.b.dynamic?70:40,dt);S.ground=g.b;S.air=false;S.airT=0;S.vy=0;S.safeY=g.y;S.wet=g.b.slope||g.b.dynamic?0:puddle(S.pos.x,S.pos.z);S.edge=Math.abs(g.al)>.02||Math.abs(g.la)>.02;
+      // на кромке тяжесть скатывает колесо по дуге обода, а бок свешивается и тянет в наклон
+      if(!T&&S.edge){if(Math.abs(g.al)>.1)S.v+=g.al/R*G*.5*dt;S.lv+=g.la*34*dt}
       if(was){S.land=clamp(-vy/11,.25,1);if(g.b.float)g.b.ovy+=vy*.34;if(g.b.bridge){const q=g.b.bridge;for(let k=-1;k<2;k++)if(q.vel[g.b.bi+k]!==undefined)q.vel[g.b.bi+k]+=vy*(k?.3:.6)}if(g.b.half){const l=-((S.pos.x-g.b.x)*Math.sin(g.b.yaw)+(S.pos.z-g.b.z)*Math.cos(g.b.yaw));g.b.va+=vy*l*.05}
         if(vy<-3){sfx.land(-vy);S.wet>.4?(fx.splash(S.pos.x,g.y,S.pos.z,0,0,22),sfx.splash()):fx.dust(S.pos.x,g.y,S.pos.z,Math.min(16,-vy*1.3|0),clamp(-vy/8,.6,1.6))}if(vy<-9)S.shake=.3;
-        if(S.pend){topple(S.pend,1);S.pend=0}else if(S.flip>.1&&S.flip<.86){topple(Math.random()<.5?1:-1,1)}else if(Math.abs(S.lean)>.8)topple(Math.sign(S.lean));
-        else{if(S.flip>=.86){S.flips++;S.flip=0}S.flip=0;if(S.flips){S.boost=1.1+S.flips*.5;S.v=Math.max(S.v,0)+3;S.tricks=(S.tricks||0)+S.flips;toast(S.flips>1?`Сальто ×${S.flips}!`:'Сальто!');sfx.pad();phys.blast(S.pos.x,S.pos.y,S.pos.z,3.4,5);S.shake=.45;S.flash=.12}if(S.buf>0){hop(S.bufC);S.buf=0}}}}
-    else if(!S.air){S.air=true;S.vy=S.slopeV||0;S.airT=0;S.ground=null;S.wet=0}}
+        if(S.pend){topple(S.pend,1);S.pend=0}else if(S.flip>.1&&S.flip<.86){topple(Math.random()<.5?1:-1,1)}else if(Math.abs(S.lean)>1.18)topple(Math.sign(S.lean));
+        else{S.lv-=S.lean*2.4*S.land;if(S.flip>=.86){S.flips++;S.flip=0}S.flip=0;if(S.flips){S.boost=1.1+S.flips*.5;S.v=Math.max(S.v,0)+3;S.tricks=(S.tricks||0)+S.flips;toast(S.flips>1?`Сальто ×${S.flips}!`:'Сальто!');sfx.pad();phys.blast(S.pos.x,S.pos.y,S.pos.z,3.4,5);S.shake=.45;S.flash=.12}if(S.buf>0){hop(S.bufC);S.buf=0}}}}
+    else if(!S.air){S.air=true;S.vy=S.slopeV||0;S.airT=0;S.ground=null;S.wet=0;S.edge=false}}
   if(!S.air&&!T){if(S.wet>.45&&sp>1.5&&Math.random()<sp*dt*5){fx.splash(S.pos.x,S.pos.y,S.pos.z,mx,mz,2);if(Math.random()<.12)sfx.splash(.35)}
     if(Math.abs(S.vl)>1.25){S.sk=(S.sk||0)+Math.hypot(mx,mz)*dt;if(S.sk>.22){fx.skid(S.pos.x,S.pos.y,S.pos.z,Math.atan2(-mx,-mz),.34);S.sk=0;fx.dust(S.pos.x,S.pos.y,S.pos.z,1,.7)}}if(S.boost>0&&Math.random()<dt*50)fx.spark(S.pos.x,S.pos.y+.06,S.pos.z,1,[9,4,1],3)}
   S.buf-=dt;
@@ -106,18 +116,18 @@ function step(dt){
     else{const dy=S.pos.y+.8-h.y,d=Math.hypot(dx,dz);if(Math.hypot(d,Math.max(0,Math.abs(dy)-.6))<h.r+.36){const vl=Math.hypot(h.vx,h.vz)||1;knock(h.vx/vl,h.vz/vl,9,4);sfx.bell()}}}
   // падение: колесо ложится и дребезжит, как монета
   if(T){T.t+=dt;const fall=smooth(0,.36,T.t);let l=lerp(T.from,T.dir*Math.PI/2,fall);if(T.t>.36&&T.t<.95){const q=(T.t-.36)/.59;l-=T.dir*Math.abs(Math.sin(q*q*26+q*9))*.2*(1-q)**1.6}if(!S.air||T.t<.4)S.lean=l;if(T.t>.95)S.lean=T.dir*Math.PI/2*(1-smooth(.95,1.55,T.t));
-    if(T.t>.34&&!T.c){T.c=1;S.shake=.4;fx.dust(S.pos.x+rx*T.dir*.6,S.pos.y,S.pos.z+rz*T.dir*.6,14,1.3);emit(12,S.pos.x+rx*T.dir*.6,S.pos.y+.1,S.pos.z+rz*T.dir*.6,3.5,2.5)}if(T.t>1.55&&!T.u){T.u=1;sfx.up()}if(T.t>1.85){S.topple=null;S.lean=S.lv=S.over=0;S.inv=.9}}
+    if(T.t>.34&&!T.c){T.c=1;const cx=S.pos.x+rx*T.dir*.6,cz=S.pos.z+rz*T.dir*.6;if(!S.air&&!L.solids.some(b=>{const dx=cx-b.x,dz=cz-b.z,c=Math.cos(b.yaw),s=Math.sin(b.yaw);return !b.off&&Math.abs(dx*c-dz*s)<b.hx+.06&&Math.abs(dx*s+dz*c)<b.hz+.06&&Math.abs(topOf(b,cx,cz)-S.pos.y)<.6})){S.kick.set(rx*T.dir*3.4,0,rz*T.dir*3.4);S.pos.x+=rx*T.dir*.5;S.pos.z+=rz*T.dir*.5;S.air=true;S.ground=null;S.vy=1}S.shake=.4;fx.dust(S.pos.x+rx*T.dir*.6,S.pos.y,S.pos.z+rz*T.dir*.6,14,1.3);emit(12,S.pos.x+rx*T.dir*.6,S.pos.y+.1,S.pos.z+rz*T.dir*.6,3.5,2.5)}if(T.t>1.55&&!T.u){T.u=1;sfx.up()}if(T.t>1.85){S.topple=null;S.lean=S.lv=S.over=0;S.inv=.9}}
   if(!S.dead&&S.pos.y<S.safeY-8){S.dead=.001;S.falls++;sfx.fall();$('fade').classList.add('on')}
   if(S.dead){S.dead+=dt;if(S.dead>.75&&S.dead<9){place(S.ck<0?L.start:L.checks[S.ck]);$('fade').classList.remove('on')}}
   S.mx=mx;S.mz=mz;
 }
 function logic(dt){
-  const edge=inp.hop&&!S.wasHop;S.wasHop=inp.hop;if(edge&&S.air&&S.airT>.12&&S.flip<=0){const g=groundAt(S.pos.x,S.pos.z,S.pos.y,.3,.2),h=g?S.pos.y-g.y:9,tl=(S.vy+Math.sqrt(Math.max(0,S.vy*S.vy+2*G*h)))/G;if(tl>.42){flip();S.noCh=true}}if(!inp.hop)S.noCh=false;
+  const edge=inp.hop&&!S.wasHop;S.wasHop=inp.hop;if(edge&&S.air&&S.airT>.12&&S.flip<=0){const g=groundAt(S.pos.x,S.pos.z,S.pos.y,S.air&&S.vy<0?.45:.3),h=g?S.pos.y-g.y:9,tl=(S.vy+Math.sqrt(Math.max(0,S.vy*S.vy+2*G*h)))/G;if(tl>.42){flip();S.noCh=true}}if(!inp.hop)S.noCh=false;
   if(inp.hop&&!S.noCh&&!S.topple&&!S.dead){if(S.charge<0)S.charge=0;S.charge=Math.min(1,S.charge+dt/.58)}else if(S.charge>=0){if(!inp.hop&&!S.topple){if(S.air&&S.airT>.12){S.buf=.16;S.bufC=S.charge}else hop(S.charge)}S.charge=-1}
   // страйк!
   S.pinT=(S.pinT||0)-dt;if(S.pinT<0){S.pinT=.25;let n=0;for(const p of L.props)if(p.kind==='pin'&&!p.hit){p.body.vectorToWorldFrame(UPC,UPV);if(UPV.y<.7||p.body.position.y<p.y-.4){p.hit=true;n++}}if(n){S.downs+=n;if(n>=5){toast('Страйк!');sfx.check()}}}
   L.cheeses.forEach((c,i)=>{if(!c.got&&Math.hypot(c.x-S.pos.x,c.z-S.pos.z)<.95&&c.y>S.pos.y-.45&&c.y<S.pos.y+2.4){c.got=true;S.got++;S.combo=S.comboT>0?S.combo+1:0;S.comboT=2;sfx.cheese(S.combo);emit(10,c.x,c.y,c.z,4,4,{c:[0xf2b429,0xffdf80],size:.03,y:-99});hud()}});S.comboT-=dt;
-  for(const c of L.checks){if(c.on)continue;const dx=S.pos.x-c.x,dz=S.pos.z-c.z,f=-Math.sin(c.fyaw)*dx-Math.cos(c.fyaw)*dz,s=Math.cos(c.fyaw)*dx-Math.sin(c.fyaw)*dz;if(f>0&&f<8&&Math.abs(s)<7&&Math.abs(S.pos.y-c.y)<1){c.on=true;S.ck=c.i;c.flags.forEach(m=>m.material.color.set(0xe07a1c));sfx.check();toast('Чекпоинт!');emit(24,c.x,c.y+2,c.z,7,5,{c:CO,size:.05,life:1.6,g:6,y:c.y})}}
+  for(const c of L.checks){if(c.on)continue;const dx=S.pos.x-c.x,dz=S.pos.z-c.z,f=-Math.sin(c.fyaw)*dx-Math.cos(c.fyaw)*dz,s=Math.cos(c.fyaw)*dx-Math.sin(c.fyaw)*dz;if(f>0&&f<8&&Math.abs(s)<7&&Math.abs(S.pos.y-c.y)<1){c.on=true;S.ck=c.i;c.flags.forEach(m=>m.material.color.set(0xe07a1c));sfx.check();toast(c.tip||'Чекпоинт!');emit(24,c.x,c.y+2,c.z,7,5,{c:CO,size:.05,life:1.6,g:6,y:c.y})}}
   const F=L.finish,dx=S.pos.x-F.x,dz=S.pos.z-F.z;if(-Math.sin(F.yaw)*dx-Math.cos(F.yaw)*dz>0&&S.pos.y>F.y-1&&Math.hypot(dx,dz)<12&&S.ck>=L.checks.length-1&&S.mode==='play')win();
 }
 // ───────── кадр ─────────
@@ -128,7 +138,7 @@ function visuals(dt,t){
   yawG.position.copy(turn(v5.copy(S.pos)));yawG.rotation.set(0,S.yaw,0);if(fa)yawG.quaternion.premultiply(q5);leanG.rotation.z=-S.lean;leanG.position.set(0,HW*Math.sin(Math.abs(S.lean)),0);spin.position.y=R;spin.rotation.x=-S.spin;
   S.land=Math.max(0,S.land-dt*3.2);const T=S.topple,A=Math.sin(S.lean),C=Math.cos(S.lean);
   // мышь стоит на колесе, а при падении спрыгивает и поднимает его
-  let x=A*2*R,y=C*2*R+HW*Math.abs(A)-.005,z=0,push=0;S.rev=S.v<-.35||(inp.y<-.3&&S.v<.5)?1:S.v>.2||inp.y>.2?0:S.rev;revS=damp(revS,S.rev,9,dt);let ry=Math.PI*(1-revS),lean=S.lean*.35;
+  let x=A*2*R,y=C*2*R+HW*Math.abs(A)-.005,z=0,push=0;S.rev=S.v<-.35||(inp.y<-.3&&S.v<.5)?1:S.v>.2||inp.y>.2?0:S.rev;revS=damp(revS,S.rev,9,dt);let ry=Math.PI*(1-revS),lean=S.lean*.6;
   if(T){const g=-T.dir*.36,k=smooth(.05,.42,T.t),h=Math.sin(clamp(T.t/.42)*Math.PI)*.35,j=smooth(1.55,1.9,T.t);const sx=lerp(Math.sin(T.from)*2*R,g,k),sy=lerp(2*R,0,k)+h;x=lerp(sx,0,j);y=lerp(sy,2*R,j)+Math.sin(j*Math.PI)*.35;push=smooth(.6,.95,T.t)*(1-smooth(1.4,1.6,T.t));ry=lerp(Math.PI,Math.PI+(T.dir>0?-1.3:1.3),k*(1-j));lean=0}
   mp.set(x,y,z).applyAxisAngle(v3.set(0,1,0),S.yaw).add(S.pos);mouse.root.position.copy(turn(mp));mouse.root.rotation.set(0,S.yaw+ry,0,'YXZ');mouse.root.rotateZ(lean*(revS>.5?-1:1));if(fa)mouse.root.quaternion.premultiply(q5);
   const crouch=T?0:Math.max(S.charge>=0?.35+S.charge*.65:0,S.air&&S.airT>.05?(S.flip>0?1:.7):0,S.land);
@@ -148,11 +158,11 @@ function camera(dt,t){
   const asp=innerWidth/innerHeight,port=smooth(1.2,.6,asp);
   if(S.mode==='menu'){const a=S.yaw+2.5+Math.sin(t*.22)*.35,d=lerp(3.9,5.3,port);cam.fov=lerp(42,50,port);camP.set(S.pos.x-Math.sin(a)*-d,S.pos.y+1.55,S.pos.z+Math.cos(a)*d);look.set(S.pos.x,S.pos.y+lerp(1.2,1.3,port),S.pos.z);if(asp>1.2){const k=1.25;look.x-=Math.cos(a)*k;look.z-=Math.sin(a)*k}cam.position.copy(camP);cam.lookAt(look);cam.updateProjectionMatrix();post.fx.uDof.value=1;post.fx.uFocus.value=d;post.fx.uSpeed.value=0;return}
   if(S.mode==='win')orbit=damp(orbit,2.6+Math.sin(t*.4)*.25,1.6,dt);else orbit=damp(orbit,0,6,dt);
-  S.camYaw+=wrap(S.yaw-S.camYaw)*(1-Math.exp(-(S.topple?1.5:5)*dt));if(!S.dead)S.camY=damp(S.camY,S.pos.y,S.air?4:8,dt);
+  S.camYaw+=wrap(S.yaw-S.camYaw)*(1-Math.exp(-(S.topple?1:S.air?1.6:3.4)*dt));if(!S.dead)S.camY=damp(S.camY,S.pos.y,S.air?4:8,dt);
   const a=S.camYaw+orbit,d=lerp(4.15,4.9,port)+Math.abs(S.v)*.07,h=lerp(2.05,2.55,port);cam.fov=damp(cam.fov,lerp(55,67,port)+clamp(Math.abs(S.v)-6,0,8)*1.7,5,dt);
   const px=S.pos.x+Math.sin(a)*d,pz=S.pos.z+Math.cos(a)*d;cam.position.set(px,S.camY+h,pz);
   look.set(S.pos.x-Math.sin(a)*1.6,S.camY+lerp(1.12,1.2,port),S.pos.z-Math.cos(a)*1.6);if(S.dead)look.y=S.pos.y;if(S.mode==='win'){const k=smooth(0,2.2,orbit);look.x+=(S.pos.x-look.x)*k;look.z+=(S.pos.z-look.z)*k;look.y-=k*port*1.35;if(asp>1.2){look.x+=Math.cos(a)*1.5*k;look.z-=Math.sin(a)*1.5*k}}
-  S.shake=Math.max(0,S.shake-dt*1.6);const k=S.shake*S.shake*.35*calm;cam.position.x+=Math.sin(t*71)*k;cam.position.y+=Math.sin(t*83+1)*k;cam.lookAt(look);cam.rotateZ(-S.lean*(S.topple?0:.09)+Math.sin(t*67)*k*.12);cam.updateProjectionMatrix();
+  S.shake=Math.max(0,S.shake-dt*1.6);const k=S.shake*S.shake*.35*calm;cam.position.x+=Math.sin(t*71)*k;cam.position.y+=Math.sin(t*83+1)*k;cam.lookAt(look);cam.rotateZ(-S.lean*(S.topple?0:.05)+Math.sin(t*67)*k*.12);cam.updateProjectionMatrix();
   post.fx.uDof.value=S.mode==='win'?.8:0;post.fx.uFocus.value=d;S.flash=Math.max(0,S.flash-dt*.7);post.fx.uFlash.value=S.flash*calm;post.fx.uSpeed.value=damp(post.fx.uSpeed.value,calm*(S.boost>0?.16:smooth(8.6,13,Math.abs(S.v))*.12),6,dt)}
 let qSet=store.get('quality','auto'),qn=qSet==='auto'?(touch?'high':'ultra'):qSet,pk=1,slow=0,acc=0,fr=0;
 function size(){const q=QUALITY[qn],pr=Math.min(devicePixelRatio||1,q.pr)*pk,w=Math.max(2,Math.round(innerWidth*pr)),h=Math.max(2,Math.round(innerHeight*pr));renderer.setPixelRatio(1);renderer.setSize(w,h,false);post.resize(w,h,q);fx.soft.value=h/2;cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
@@ -169,17 +179,17 @@ function frame(now){requestAnimationFrame(frame);const raw=(now-last)/1000;last=
   if(raw<.3){acc+=raw;if(++fr>=50){const ms=acc/fr*1000;fr=acc=0;if(qSet==='auto'&&ms>21&&++slow>=2){slow=0;if(pk>.72){pk*=.86;size()}else if(qn!=='low'){pk=1;quality(qn==='ultra'?'high':'low')}}else if(ms<=21)slow=0}}}
 const fmt=s=>`${s/60|0}:${String(s%60|0).padStart(2,'0')}.${(s*10|0)%10}`;
 function hud(){$('cheese').textContent=`${S.got}/${L.cheeses.length}`}
-let tt;function toast(s){const e=$('toast');e.textContent=s;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1500)}
+let tt;const seen={};function toastOnce(s){if(!seen[s]){seen[s]=1;toast(s)}}function toast(s){const e=$('toast');e.textContent=s;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1500)}
 // ───────── экраны ─────────
 function show(m){document.body.dataset.mode=m}
 function reset(){S.run=0;S.got=0;S.falls=0;S.ck=-1;S.combo=0;S.downs=S.tricks=0;phys.reset();fx.clear();L.cheeses.forEach(c=>c.got=false);L.checks.forEach(c=>{c.on=false;c.flags.forEach(f=>f.material.color.set(0xeadcc4))});place(L.start);hud()}
 function start(){initAudio();setSound(sound);reset();S.mode='play';show('play');canvasEl.focus();$('hint').classList.remove('off');setTimeout(()=>$('hint').classList.add('off'),14000)}
 function win(){S.mode='win';show('win');$('toast').classList.remove('on');sfx.win();for(let i=0;i<5;i++)setTimeout(()=>emit(26,S.pos.x,S.pos.y+2.5,S.pos.z,9,8,{c:CO,size:.06,life:2.4,g:6,y:S.pos.y}),i*260);
-  const n=L.cheeses.length,best=store.get('best2',0),rec=!best||S.run<best;if(rec)store.set('best2',S.run);const total=store.get('total',0)+S.got,old=store.get('total',0);store.set('total',total);
+  const n=L.cheeses.length,best=store.get('best3',0),rec=!best||S.run<best;if(rec)store.set('best3',S.run);const total=store.get('total',0)+S.got,old=store.get('total',0);store.set('total',total);
   const stars=1+(S.got>=n*.6)+(S.falls<=3);$('stars').innerHTML=[0,1,2].map(i=>`<svg viewBox="-12 -12 24 24" class="${i<stars?'on':''}" style="--i:${i}"><path d="M0-10 2.9-3.6 9.9-2.9 4.6 1.8 6.2 8.7 0 5.1-6.2 8.7-4.6 1.8-9.9-2.9-2.9-3.6Z"/></svg>`).join('');
   $('rTime').textContent=fmt(S.run)+(rec?' — рекорд!':'');$('rCheese').textContent=`${S.got} из ${n}`;$('rFalls').textContent=S.falls;$('rTricks').textContent=S.tricks||0;$('rPins').textContent=`${S.downs} из ${L.props.filter(p=>p.kind==='pin').length}`;const nw=SKINS.find(s=>s.need>old&&s.need<=total);$('rNew').textContent=nw?`Открыт сыр «${nw.name}»!`:'';skins()}
 function menu(){reset();S.mode='menu';show('menu');skins();paused=false;pauseAudio(false)}
-function skins(){const tot=store.get('total',0),b=store.get('best2',0);$('best').textContent=b?`Лучшее время ${fmt(b)}`:'';
+function skins(){const tot=store.get('total',0),b=store.get('best3',0);$('best').textContent=b?`Лучшее время ${fmt(b)}`:'';
   $('skins').replaceChildren(...SKINS.map(s=>{const e=document.createElement('button'),ok=tot>=s.need;e.className='skin'+(s.id===skin?' sel':'')+(ok?'':' lock');e.style.setProperty('--f',s.face);e.style.setProperty('--h',s.hole);e.style.setProperty('--b',s.band);e.innerHTML='<i></i><span></span>';e.lastChild.textContent=ok?s.name:`${tot}/${s.need}`;e.setAttribute('aria-label',ok?s.name:`${s.name}: собери ${s.need} сыра`);e.onclick=()=>{if(ok){setSkin(s.id);skins()}else toast(`Собери ещё ${s.need-tot} сыра`)};return e}))}
 function pause(p){if(S.mode!=='play'||p===paused)return;paused=p;show(p?'pause':'play');pauseAudio(p);clearInput()}
 let sound=store.get('sound',true);const snd=()=>{document.body.classList.toggle('mute',!sound);$('snd').setAttribute('aria-label',sound?'Выключить звук':'Включить звук')};snd();
