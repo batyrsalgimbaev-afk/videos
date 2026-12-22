@@ -1,6 +1,6 @@
 // Собирает лёгкие модели машин: сливает меши по типу материала, упрощает (2 уровня детализации), ставит на землю носом в +Z.
 // node build-cars.mjs <папка с a.glb,b.glb,c.glb,cw.glb> <папка вывода>
-import {NodeIO,Document} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
+import {writeFileSync} from 'node:fs';import {NodeIO,Document} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import {quantize,weld,dequantize} from '@gltf-transform/functions';import draco from 'draco3dgltf';import {MeshoptSimplifier as MS} from 'meshoptimizer';
 const [,,IN,OUT]=process.argv;await MS.ready;
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'draco3d.decoder':await draco.createDecoderModule()});
@@ -36,6 +36,6 @@ for(const [name,c] of Object.entries(cars)){
   for(const [cl,g] of Object.entries(bag)){if(L&&cl=='inner')continue;const share=(cl=='paint'||cl=='accent')?1.6:cl=='dark'||cl=='inner'?.6:1;const r=simp(g,Math.min(g.i.length/3,g.i.length/3/tot*T[L][kind]*share+80),T[L].e);if(!r.i.length)continue;sum+=r.i.length/3;
    const pr=doc.createPrimitive().setAttribute('POSITION',doc.createAccessor().setType('VEC3').setArray(new Float32Array(r.p)).setBuffer(buf)).setAttribute('NORMAL',doc.createAccessor().setType('VEC3').setArray(new Float32Array(r.n)).setBuffer(buf)).setIndices(doc.createAccessor().setType('SCALAR').setArray(r.p.length/3<65536?new Uint16Array(r.i):new Uint32Array(r.i)).setBuffer(buf));
    sc.addChild(doc.createNode(`${kind}${L}_${cl}`).setMesh(doc.createMesh(`${kind}${L}_${cl}`).addPrimitive(pr)))}info.push(kind+L+':'+sum)}
- await doc.transform(quantize({quantizePosition:14,quantizeNormal:8}));await io.write(OUT+'/'+name+'.glb',doc);
+ await doc.transform(quantize({quantizePosition:14,quantizeNormal:8}));writeFileSync(OUT+'/'+name+'.json',JSON.stringify([{name,glb:Buffer.from(await io.writeBinary(doc)).toString('base64')}]));
  let mn=[9,9,9],mx=[-9,-9,-9];for(const g of Object.values(body))for(let i=0;i<g.p.length;i++){const a=i%3;mn[a]=Math.min(mn[a],g.p[i]);mx[a]=Math.max(mx[a],g.p[i])}
  console.log(name,info.join(' '),'bbox',mn.map(x=>x.toFixed(2)),mx.map(x=>x.toFixed(2)),'wheels',JSON.stringify(pos?.map(p=>p.map(x=>+x.toFixed(3)))))}
