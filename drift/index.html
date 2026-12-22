@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Ночной дрифт</title>
+<meta name="claude:search" content="Трёхмерная аркадная гонка с дрифтом для телефона и компьютера: четыре карты, шесть машин, гараж с покраской, заезды с ботами или в одиночку. Игрок держит газ, в повороте жмёт тормоз и едет боком, копит нитро. Ночной неон, мокрый асфальт, отражения. Racing game, drift, arcade.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#070910"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head>
+<body><canvas id="gl"></canvas>
+<div id="tags"></div>
+<div id="hud" class="scr">
+ <div id="pos"><small>Позиция</small><b><i id="p1">1</i><span id="p2">/4</span></b></div><div id="lap"><small>Круг</small><b id="lapv">1/2</b></div>
+ <ol id="board"></ol><canvas id="mini" width="300" height="300"></canvas>
+ <div id="prog"><small><span>Трасса</span><span id="pct">0%</span></small><div><i id="pbar"></i></div></div>
+ <div id="time"><small>Время</small><b id="tv">0:00.000</b><small id="best"></small></div><button id="pause" aria-label="Пауза"><svg viewBox="0 0 20 20"><path d="M6 4v12M14 4v12"/></svg></button>
+ <div id="eng"><small>Инженер</small><p id="engt"></p></div>
+ <div id="spd"><svg viewBox="0 0 200 200"><path id="arc0" d="M45 155A78 78 0 1 1 155 155"/><path id="arc" pathLength="100" d="M45 155A78 78 0 1 1 155 155"/></svg><b id="sv">0</b><span>км/ч <i id="gear">1</i></span><div id="nit"><em>Нитро</em><div><i id="nbar"></i></div></div></div>
+ <div id="drift"><div><b id="dt">Дрифт</b><span id="da">0°</span><b id="ds">0</b></div><div class="bar"><i id="dbar"></i></div></div>
+ <div id="big"></div>
+ <div id="touch"><div id="steer"><div class="kn"></div><span class="l"><svg viewBox="0 0 40 40"><path d="M25 8 12 20l13 12"/></svg></span><span class="r"><svg viewBox="0 0 40 40"><path d="m15 8 13 12-13 12"/></svg></span></div><div id="ped"><div id="bN" data-k="nitro">Нитро</div><div id="bB" data-k="brake"><b>Тормоз</b><small>в повороте — дрифт</small></div><div id="bG" data-k="gas">Газ</div></div></div>
+</div>
+<div id="menu" class="scr"><h1>Ночной дрифт<i>///</i></h1><nav><button id="goB" class="main">Гонка с ботами<small id="goBs"></small></button><button id="goS">Без ботов<small>свободный заезд</small></button><button id="goM">Карта<small id="goMs"></small></button><button id="goG">Гараж<small id="goGs"></small></button><button id="goO">Настройки</button></nav><p id="rec"></p></div>
+<div id="setup" class="scr pane"><header><button class="back" aria-label="Назад">‹</button><h2>Карта и правила</h2></header><div id="maps"></div><div class="opts"><div class="seg" id="oB"></div><div class="seg" id="oD"></div><div class="seg" id="oL"></div></div><button class="main go" id="goR">Поехали</button></div>
+<div id="garage" class="scr"><header><button class="back" aria-label="Назад">‹</button><h2>Гараж</h2></header><section><div class="sw"><button id="cP" aria-label="Предыдущая машина">‹</button><span id="cN"></span><button id="cX" aria-label="Следующая машина">›</button></div><h3 id="cT"></h3><small id="cC"></small><p id="cA"></p><div id="cS"></div><label>Краска</label><div id="cols"></div><label>Неон под днищем</label><div id="neons"></div></section><button class="main go" id="use">Выбрать</button></div>
+<div id="opts" class="scr pane"><header><button class="back" aria-label="Назад">‹</button><h2>Настройки</h2></header><div class="opts" id="oAll"></div><p class="cr">Клавиатура: стрелки или WASD, тормоз — пробел или ↓, нитро — Shift, пауза — Esc.<br>Модели: Ferrari 458 — vicent091036 (Sketchfab), Car Concept — Eric Chadwick / Darmstadt Graphics Group (CC BY 4.0, упрощены), маслкар — pmndrs/racing-game (MIT). Небо и текстуры — Poly Haven (CC0). Движок three.js.</p></div>
+<div id="paused" class="scr pane mid"><h2>Пауза</h2><button class="main" id="pR">Продолжить</button><button id="pA">Заново</button><button id="pT">Вернуть на трассу</button><button id="pM">В меню</button></div>
+<div id="fin" class="scr pane mid"><h2 id="fT"></h2><ol id="fL"></ol><p id="fS"></p><div class="row"><button class="main" id="fA">Ещё раз</button><button id="fM">В меню</button></div></div>
+<div id="load"><h1>Ночной дрифт<i>///</i></h1><div><i id="lb"></i></div><p id="lt">Загружаю машины…</p></div>
+<script type="module" src="js/main.js"></script></body></html>
