@@ -1,0 +1,23 @@
+// Все звуки синтезируются на лету
+let A,master,roll,rollF,musicG,on=true,timer;
+export function initAudio(){if(A){A.resume();return}const X=window.AudioContext||window.webkitAudioContext;if(!X)return;A=new X();master=A.createGain();master.gain.value=on?.8:0;master.connect(A.destination);
+  const b=A.createBuffer(1,A.sampleRate*2,A.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=l*.94+(Math.random()*2-1)*.06;d[i]=l*4*(1+.5*Math.sin(i/A.sampleRate*Math.PI*18))}
+  noise=b;const s=A.createBufferSource();s.buffer=b;s.loop=true;rollF=A.createBiquadFilter();rollF.type='lowpass';rollF.frequency.value=300;roll=A.createGain();roll.gain.value=0;s.connect(rollF).connect(roll).connect(master);s.start();
+  musicG=A.createGain();musicG.gain.value=.16;musicG.connect(master);let next=A.currentTime+.2,step=0;
+  const ch=[[0,4,7,11],[9,12,16,19],[5,9,12,16],[7,11,14,17]],mel=[7,-1,4,7,12,-1,11,7,9,-1,7,4,5,7,9,-1,12,-1,9,12,16,-1,14,12,14,-1,11,7,9,11,14,-1];
+  timer=setInterval(()=>{if(document.hidden){next=A.currentTime+.1;return}while(next<A.currentTime+.25){const c=ch[(step>>3)%4],n=step%8;
+    if(n===0||n===4)pl(130.8*2**(c[n?2:0]/12)/2,next,.5,'triangle',.55);if(n%2)pl(261.6*2**(c[(step*3)%4]/12),next,.16,'triangle',.22);
+    const m=mel[step%32];if(m>=0&&(step>>5)%3!==2)pl(523.2*2**(m/12),next,.24,'sine',.34);next+=.185;step++}},80)}
+let noise;
+function pl(f,t,d,type,v){const o=A.createOscillator(),g=A.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(musicG);o.start(t);o.stop(t+d+.02)}
+function tone(f0,f1,d,v=.2,type='sine',at=0){if(!A)return;const t=A.currentTime+at,o=A.createOscillator(),g=A.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(master);o.start(t);o.stop(t+d+.02)}
+function thump(f,d,v){if(!A)return;const s=A.createBufferSource(),b=A.createBiquadFilter(),g=A.createGain(),t=A.currentTime;s.buffer=noise;b.type='lowpass';b.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(b).connect(g).connect(master);s.start(t,Math.random());s.stop(t+d)}
+export const sfx={
+  roll(v,ground){if(!A)return;const t=A.currentTime;roll.gain.setTargetAtTime(ground?Math.min(.55,Math.abs(v)*.055):0,t,.05);rollF.frequency.setTargetAtTime(180+Math.abs(v)*75,t,.08)},
+  hop(p){tone(260+p*80,560+p*420,.17,.16,'triangle');thump(900,.09,.3)},land(v){thump(420,.2,Math.min(1.2,.3+v*.07));tone(130,55,.14,.3)},
+  cheese(k){const n=[0,2,4,7,9,12,14,16][k%8];for(const i of[0,1])tone(880*2**((n+i*7)/12),880*2**((n+i*7)/12),.22,.13,'sine',i*.06)},
+  squeak(){tone(1500,2300,.08,.09,'triangle');tone(2200,1300,.13,.08,'triangle',.09)},fall(){tone(1600,300,.8,.13,'triangle')},crash(){thump(1400,.25,.9);tone(190,70,.2,.3,'square')},
+  up(){tone(420,900,.16,.12,'triangle')},check(){[0,4,7,12].forEach((n,i)=>tone(523*2**(n/12),523*2**(n/12),.3,.14,'triangle',i*.08))},pad(){tone(180,900,.35,.25,'triangle')},
+  win(){[0,4,7,12,7,12,16,19].forEach((n,i)=>tone(523*2**(n/12),523*2**(n/12),.45,.16,'triangle',i*.12))}};
+export function setSound(v){on=v;if(A){A.resume();master.gain.value=v?.8:0}}
+export function pauseAudio(p){if(A)p?A.suspend():A.resume()}
