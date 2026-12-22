@@ -28,4 +28,4 @@ export function makeCar(def,color,lod,tex,neon){const B=bodies[def.body],W=WH[de
  let nz=null;if(neon){nz=new T.Mesh(new T.PlaneGeometry(4,6.4).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:tex.glow,transparent:true,depthWrite:false,blending:T.AdditiveBlending,color:new T.Color(neon).multiplyScalar(1.3),fog:false}));nz.position.y=.02;nz.renderOrder=-1;g.add(nz)}
  return{def,g,body,wheels,paint,accent,tail,tl,ex,hl,r:W.r,spin:0,setColor(c){paint.color.set(c)},
   update(dt,v,steer,brake,nitro,roll,pitch,t){this.spin+=v*dt/W.r;for(const w of wheels){w.sp.rotation.x=this.spin;if(w.f)w.st.rotation.y=-steer*.5}body.rotation.z=roll;body.rotation.x=pitch;tail.emissiveIntensity=brake?6:1.7;for(const s of tl){s.scale.setScalar(brake?2.1:1.15);s.material.opacity=brake?1:.6}for(const s of ex){const k=nitro?.75+Math.sin(t*70+s.position.x*9)*.16:.001;s.scale.set(k,k,k);s.material.color.setRGB(.5*2,1.3*2,2.6*2)}},
-  dispose(){for(const m of[paint,tail,accent,sh.material])m.dispose()}}}
+  tilt:0,dispose(){for(const m of[paint,tail,accent,sh.material])m.dispose()}}}
