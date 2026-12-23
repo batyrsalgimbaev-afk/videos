@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {translucent} from './materials.js';
 import {rng} from './util.js';
-const KEEP={blending:THREE.CustomBlending,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,depthWrite:false,transparent:true};
+export const KEEP={blending:THREE.CustomBlending,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,depthWrite:false,transparent:true};
 export function makeFx(scene,L){
   const N=320,pos=new Float32Array(N*3),col=new Float32Array(N*4),siz=new Float32Array(N),P=Array.from({length:N},()=>({l:0,L:1,v:new THREE.Vector3(),s:0,gr:0,g:0,dr:0,a:1,y:-99}));let pi=0;
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('aC',new THREE.BufferAttribute(col,4));g.setAttribute('aS',new THREE.BufferAttribute(siz,1));

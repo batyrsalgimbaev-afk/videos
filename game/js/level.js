@@ -94,6 +94,8 @@ export function buildLevel(scene,M){
     for(const f of[f0-.15,f0+n+.15])for(const e of[-1,1]){B.add('beam',new THREE.CylinderGeometry(.11,.14,1.35,12),mat(e*(w/2+.12),y+.6,f),C.brown);B.add('gold',ball,mat(e*(w/2+.12),y+1.32,f));}bridges.push(br)};
   const seesaw=(s,f,y,half,w)=>{const o=solid(s,y-.09,f,w/2,.09,half);o.dynamic=true;o.float=0;const b=new Batch();b.add('deck',deckGeo(w,.18,half*2),local(0,0,0));for(const e of[-1,1])b.add('paint',rbox(.16,.24,half*2,.04),local(e*(w/2-.02),0,0),C.yellow);b.add('gold',new THREE.CylinderGeometry(.16,.16,w+.7,20).rotateZ(Math.PI/2),local(0,-.12,0));const g=new THREE.Group();b.build(M,g);const p=P(s,f);g.position.set(p.x,y-.09,p.z);g.rotation.order='YXZ';g.rotation.y=F.yaw;scene.add(g);
     for(const e of[-1,1])B.add('beam',rbox(.3,2.2,.7,.06),mat(s+e*(w/2+.28),y-1.1,f),C.brown);Object.assign(o,{mesh:g,a:.17,va:0,max:.17,half});seesaws.push(o)};
+  const foes=[],targets=[];let gate=null;
+  const foe=(s,f,y,hw,hl,o={})=>foes.push({...P(s,f),y,yaw:F.yaw,hw,hl,...o}),target=(s,f,y)=>targets.push({...P(s,f),y});
   const pad=(s,f,y,power)=>{B.add('solid',new THREE.CylinderGeometry(.95,1.05,.16,32),mat(s,y+.08,f),C.red);B.add('solid',new THREE.CylinderGeometry(.74,.74,.06,32),mat(s,y+.18,f),C.white);B.add('gold',new THREE.CylinderGeometry(.42,.42,.08,28),mat(s,y+.19,f));ao(s,y,f,2,2);hazards.push({type:'pad',...P(s,f),r:1.05,y,power})};
 
   // ───── 1. Закатная пристань: кегли, домино, ломаемый забор ─────
@@ -107,12 +109,14 @@ export function buildLevel(scene,M){
   smash(0,24,6,3,[C.yellow,C.white,C.teal],0);fence(-10.75,24,-3.6,24,0,2);fence(3.6,24,10.75,24,0,1);
   cz(0,9,.9);line(0,11.5,20,3,.9);arc(0,22,26,3,1.3,1.1);line(0,29,34,3,.9);
   ramp(0,35.95,43,6,0,1.5);plat(0,42.95,52,13,1.5,{col:C.red});fence(-6.25,43.3,-6.25,51.7,1.5);fence(6.25,43.3,6.25,51.7,1.5);fence(-6.25,43.3,-3.3,43.3,1.5,2);fence(3.3,43.3,6.25,43.3,1.5,1);pyramid(-4.4,48,1.5,2);prop('barrel',4.6,2.05,47);
+  foe(-3,30,0,2.5,2.5);foe(4,31,0,2,2.5);foe(3,48.5,1.5,1.6,1.6);target(-5,57,4.6);target(6,66,5.2);target(-5.5,74,5.8);
   floater(0,55,60.5,7,1.7,C.yellow);floater(1,63.6,69,6.5,2.3,C.teal);floater(-.4,72.2,77.6,6.5,2.9,C.red);
   arc(0,51.5,55.6,3,2.4,1);arc(.8,60,64.2,3,2.6,1.1);arc(.4,68.5,72.8,3,3.2,1.1);arc(-.4,77,81.2,3,3.6,1);
   wp(0,10);wp(0,21);wp(0,30);wp(0,47);wp(0,51.2,.5);wp(0,59.6,.5);wp(.8,68,.55);wp(-.3,76.8,.55);
   zone();
   plat(0,80.8,95,17,3,{col:C.blue});check(0,82.5,3,8);fence(-8.25,81.1,-8.25,94.7,3);fence(8.25,81.1,8.25,94.7,3);fence(2.6,94.7,8.25,94.7,3,1);for(const s of[-7.8,7.8])lantern(s,81.6,3);
   pyramid(5.4,90,3,3);prop('ball',-6,3.85,86);prop('barrel',-6.6,3.55,90);wp(0,86);wp(0,94.2);
+  foe(-2,89,3,2,2);foe(1.5,91.5,3,2,1.5);
   // ───── 2. Живой верёвочный мост, качели, паромы ─────
   // «Углы»: соседние площадки сбоку — наклонись и прыгни вбок
   Object.assign(F,P(0,94));checks[checks.length-1].tip='Наклонись и прыгни вбок!';
@@ -121,6 +125,7 @@ export function buildLevel(scene,M){
   wp(0,-.2,.35);wp(0,8,.55,{side:1});wp(6.9,13,.55,{side:-1});wp(0,18,.55,{side:-1});wp(-6.9,23,.55,{side:1});wp(0,30.1,.4,{keep:1});
   plat(0,32.8,40.2,11,3,{col:C.blue});check(0,34.2,3,7);fence(-5.25,33.1,-5.25,39.9,3);fence(5.25,33.1,5.25,39.9,3);wp(0,37.2);
   Object.assign(F,{...P(0,39.2),yaw:F.yaw+.6});
+  target(-5,9,4.4);target(5,14,4.4);foe(2,30.5,3,1.6,2.4);foe(-4.6,31,3,1,2);foe(0,56.5,2.95,3,1.6);foe(0,86.5,2.95,2.2,2);foe(-2,90,2.95,2.2,1.4);target(-5.5,69.500,5);target(5.5,77,5);
   bridge(.2,21,3,3.03,1.5);line(0,4,18,5,2.6);
   plat(0,21,35,14,3,{col:C.yellow});check(0,23.2,3,7);fence(-6.75,21.3,-6.75,34.7,3);fence(6.75,21.3,6.75,34.7,3);fence(-6.75,34.7,-2.4,34.7,3,2);fence(2.4,34.7,6.75,34.7,3,1);lantern(-6.2,34.2,3);lantern(6.2,34.2,3);
   for(let i=0;i<8;i++)prop('domino',-3.8+i*.2,3.65,26+i*.75,Math.PI/2*0);pyramid(4.4,30,3,2);prop('ball',3.4,3.85,26);
@@ -142,14 +147,18 @@ export function buildLevel(scene,M){
   Object.assign(F,P(0,21));
   plat(0,0,29,4.6,2.95,{col:C.yellow});pendulum(0,6,2.95,0,7.4);pendulum(0,13.5,2.95,1.6,7.4);pendulum(0,21,2.95,3.1,7.4);cz(0,9.8,3.8);cz(0,17.2,3.8);
   plat(0,29,39,11,2.95,{col:C.red,along:'x'});check(0,31,2.95,7);fence(-5.25,29.3,-5.25,38.7,2.95);fence(5.25,29.3,5.25,38.7,2.95);pad(0,37,2.95,15.5);arc(0,38,43,3,6.4,1.5);
+  foe(-3,33.5,2.95,1.2,1.6);foe(1.5,48,6.95,1.6,1.8);target(-6,46,10);target(5,62,8);target(-5,72,5);
   plat(0,41.6,52,9,6.95,{col:C.blue});fence(-4.25,41.9,-4.25,51.7,6.95);fence(4.25,41.9,4.25,51.7,6.95);lantern(-3.8,51.3,6.95);lantern(3.8,51.3,6.95);
   ramp(0,51.95,80,6.4,6.95,-1);ramp(0,79.95,84.4,6.4,-1,.3);for(let i=0;i<7;i++)cz(Math.sin(i*.9)*1.3,54+i*3.8,6.95-7.95*((2.05+i*3.8)/28.05)+.95);arc(0,85.5,93,4,2.2,1.6);
   wp(0,3);wp(0,10);wp(0,17.4);wp(0,26);wp(0,37);wp(0,47);wp(0,83.6,.3);
   zone();
   plat(0,92,128,22,-1.6,{col:C.red,along:'x'});fence(-10.75,92.3,-10.75,127.7,-1.6);fence(10.75,92.3,10.75,127.7,-1.6);fence(-10.75,127.7,10.75,127.7,-1.6,0);
+  check(0,93.6,-1.6,8);checks[checks.length-1].far=16;foe(0,102,-1.6,8.6,5.4,{boss:true});
+  fence(-10.75,109,-4.6,109,-1.6,0);fence(4.6,109,10.75,109,-1.6,0);
+  {const b=new Batch();for(let i=0;i<4;i++)b.add('paint',rbox(7.9,.42,.3,.05),local(0,.22+i*.44,0),i%2?C.white:C.red);for(const x of[-3,-1,1,3])b.add('gold',new THREE.CylinderGeometry(.07,.07,1.95,12),local(x,.95,-.17));const g=new THREE.Group();b.build(M,g);const p=P(0,109);g.position.set(p.x,-1.6,p.z);g.rotation.y=F.yaw;scene.add(g);const o=solid(0,-.7,109,4,.9,.2);o.dynamic=true;gate={mesh:g,solid:o,y:-1.6,open:0}}
   pins(0,99,-1.6,5);pyramid(-7,100,-1.6,3);pyramid(7,100,-1.6,3);arch(0,109,-1.6,8.4,'ФИНИШ','#6a2650');for(const s of[-10.2,10.2])for(const f of[93,110,127])lantern(s,f,-1.6);
   B.add('solid',new THREE.CylinderGeometry(2.4,2.6,.5,48),mat(0,-1.35,122),C.blue);B.add('gold',new THREE.CylinderGeometry(1.9,2.1,.5,48),mat(0,-.85,122));ao(0,-1.6,122,5,5);cyls.push({...P(0,122),r:2.6,y0:-1.6,y1:4});
   const trophy={...P(0,122),y:-.6};const finish={...P(0,111.5),y:-1.6,yaw:F.yaw};wp(0,104);wp(0,117);
   done();
   const start={x:0,y:0,z:0,yaw:0};
-  return{props,bridges,seesaws,floats,bulbs,solids,cyls,hazards,dyn,cheeses,checks,path,flags,finish,trophy,start,groups}}
+  return{foes,targets,gate,props,bridges,seesaws,floats,bulbs,solids,cyls,hazards,dyn,cheeses,checks,path,flags,finish,trophy,start,groups}}
