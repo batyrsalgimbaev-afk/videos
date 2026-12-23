@@ -5,7 +5,7 @@ const C={brown:0x3d1c14,red:0x7a2f5c,white:0xeadcc4,blue:0x16706c,yellow:0xe08a2
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),UP=V(0,1,0);
 
 // Копит геометрию по материалам и склеивает её: мало draw call'ов — быстро на телефоне
-class Batch{
+export class Batch{
   constructor(){this.b={}}
   add(mat,geo,m,color=0xffffff){const g=geo.index?geo.toNonIndexed():geo.clone();if(m)g.applyMatrix4(m);(this.b[mat]??=[]).push([g,new THREE.Color(color)])}
   build(M,parent){for(const k in this.b){const L=this.b[k];let n=0;for(const[g]of L)n+=g.attributes.position.count;
@@ -15,7 +15,7 @@ class Batch{
     const G=new THREE.BufferGeometry();const S=(n,v,s)=>G.setAttribute(n,new THREE.BufferAttribute(v,s));S('position',p,3);S('normal',o,3);S('uv',u,2);S('color',c,3);if(a)S('aP',a,3);
     const mesh=new THREE.Mesh(G,M[k]);mesh.receiveShadow=k!=='ao'&&k!=='glow';mesh.castShadow=k!=='ao'&&k!=='glow';if(k==='ao')mesh.renderOrder=1;parent.add(mesh)}}
 }
-const rbox=(w,h,d,r=.04)=>new RoundedBoxGeometry(w,h,d,2,Math.min(r,w/3,h/3,d/3));
+export const rbox=(w,h,d,r=.04)=>new RoundedBoxGeometry(w,h,d,2,Math.min(r,w/3,h/3,d/3));
 let seed=1;
 function deckGeo(w,t,l,along='z'){const g=new THREE.BoxGeometry(w,t,l),p=g.attributes.position,a=new Float32Array(p.count*3),s=seed++;
   for(let i=0;i<p.count;i++){const x=p.getX(i)+w/2,z=p.getZ(i)+l/2;a[i*3]=(along==='z'?x:z)+.0001;a[i*3+1]=along==='z'?z:x;a[i*3+2]=s}

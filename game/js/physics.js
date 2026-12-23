@@ -11,6 +11,7 @@ export function makePhysics(scene,L,M,cb){
   const Q=new THREE.Quaternion(),E=new THREE.Euler(0,0,0,'YXZ');
   for(const s of L.solids){if(s.dynamic)continue;const a=Math.atan(s.slope);Q.setFromEuler(E.set(a,s.yaw,0,'YXZ'));st(new C.Box(new C.Vec3(s.hx,s.hy,s.hz/Math.cos(a))),s.x,s.y,s.z,Q)}
   for(const c of L.cyls)st(new C.Cylinder(c.r,c.r,c.y1-c.y0,8),c.x,(c.y0+c.y1)/2,c.z);
+  for(const e of L.extra||[]){Q.setFromEuler(E.set(0,e.yaw,0,'YXZ'));st(new C.Box(new C.Vec3(e.hx,e.hy,e.hz)),e.x,e.y,e.z,Q)}
   const cr=(m)=>[new RoundedBoxGeometry(1,1,1,2,.04),M[m]],vc=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.24}),pinC=y=>y>.3&&y<.36||y>.2&&y<.26?0x7a2f5c:0xf1e6d2;
   const K={
     pin:{geo:lathe([[0,-.62],[.15,-.62],[.17,-.58],[.235,-.3],[.24,-.16],[.19,.06],[.115,.2],[.095,.26],[.1,.33],[.145,.44],[.14,.54],[.09,.61],[0,.63]].flatMap((p,i,a)=>{const n=a[i+1];return n?[0,.25,.5,.75].map(t=>[p[0]+(n[0]-p[0])*t,p[1]+(n[1]-p[1])*t]):[p]}),pinC),mat:vc,shape:()=>new C.Cylinder(.15,.22,1.24,10),mass:1.1},

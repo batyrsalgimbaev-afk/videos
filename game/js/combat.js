@@ -43,7 +43,7 @@ export function makeCombat({scene,L,S,phys,fx,emit,sfx,toast,toastOnce,knock,hop
   // мишени на шариках
   {const geo=merge([[sph,at(0,0,0,.62,.7,.62),0xd6452a],[tor,at(0,0,0,.6,.6,.35,Math.PI/2),0xfff0d8],[cone,at(0,-.76,0,.12,.16,.12),0xd6452a],[cyl,at(0,-1.2,0,.012,.8,.012),0x4a2516],[cyl,at(0,-1.95,0,.44,.09,.44,Math.PI/2),0xfff0d8],[cyl,at(0,-1.95,0,.3,.11,.3,Math.PI/2),0xe08a2c],[cyl,at(0,-1.95,0,.15,.13,.15,Math.PI/2),0xd6452a]]);
     for(const d of L.targets){const g=new THREE.Mesh(geo,clay);g.castShadow=true;scene.add(g);foes.push({...d,kind:'tgt',m:{g},r:.95,h:1.4,sc:1,max:1,ph:foes.length})}}
-  const boss=foes.find(f=>f.boss),gate=L.gate;
+  const boss=foes.find(f=>f.boss)||{st:'idle',gone:true},gate=L.gate;
   // снаряды и сыр шторма
   const [sg,sm]=makeSlice(),NS=10,NO=8,sl=new THREE.InstancedMesh(sg,sm,NS+NO);sl.castShadow=true;sl.frustumCulled=false;scene.add(sl);const shots=Array.from({length:NS},()=>({l:0,p:new THREE.Vector3(),v:new THREE.Vector3(),t:null}));let shi=0;
   // светящиеся эффекты

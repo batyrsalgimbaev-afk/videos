@@ -10,7 +10,9 @@ float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))
 float dep(vec2 u){return texture2D(tD,u).r;}
 vec3 vpos(vec2 u,float d){vec4 p=uIP*vec4(vec3(u,d)*2.-1.,1.);return p.xyz/p.w;}`;
 const FS={
-ao:`uniform int uN;void main(){float d=dep(vU);if(d>=1.){gl_FragColor=vec4(1.);return;}vec3 p=vpos(vU,d);
+ao:`uniform int uN;
+#define vU (vU+uR*.5)
+void main(){float d=dep(vU);if(d>=1.){gl_FragColor=vec4(1.);return;}vec3 p=vpos(vU,d);
   vec3 a=vpos(vU+vec2(uR.x,0.),dep(vU+vec2(uR.x,0.)))-p,b=p-vpos(vU-vec2(uR.x,0.),dep(vU-vec2(uR.x,0.)));vec3 dx=abs(a.z)<abs(b.z)?a:b;
   a=vpos(vU+vec2(0.,uR.y),dep(vU+vec2(0.,uR.y)))-p;b=p-vpos(vU-vec2(0.,uR.y),dep(vU-vec2(0.,uR.y)));vec3 dy=abs(a.z)<abs(b.z)?a:b;
   vec3 n=normalize(cross(dx,dy));float rad=.55,o=0.,ph=ign(gl_FragCoord.xy)*6.2832,asp=uR.y/uR.x;float sr=min(.22,rad*uP[1][1]*.5/-p.z);
@@ -38,7 +40,7 @@ vol:`uniform int uN;uniform highp sampler2DShadow tS;uniform mat4 uSM;uniform ve
 pre:`void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i%2,i/2)*2.-1.;vec3 s=min(texture2D(tC,vU+o*uR*.5).rgb,vec3(24.));c+=s/(1.+max(s.r,max(s.g,s.b))*.12);}c*=.25;float l=max(c.r,max(c.g,c.b));c*=smoothstep(.85,2.2,l);gl_FragColor=vec4(c,1.);}`,
 down:`void main(){vec3 c=texture2D(tC,vU).rgb*4.;for(int i=0;i<4;i++)c+=texture2D(tC,vU+(vec2(i%2,i/2)*2.-1.)*uR).rgb;gl_FragColor=vec4(c/8.,1.);}`,
 up:`uniform sampler2D tB;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){c+=texture2D(tC,vU+(vec2(i%2,i/2)*2.-1.)*uR*.5).rgb*2.;}c+=texture2D(tC,vU+vec2(uR.x,0.)).rgb+texture2D(tC,vU-vec2(uR.x,0.)).rgb+texture2D(tC,vU+vec2(0.,uR.y)).rgb+texture2D(tC,vU-vec2(0.,uR.y)).rgb;gl_FragColor=vec4(texture2D(tB,vU).rgb+c/12.*.85,1.);}`,
-fin:`uniform sampler2D tA,tR,tV,tB;uniform vec2 uHR,uSS;uniform float uSV,uSpeed,uDof,uFocus,uFlash,uFull;uniform vec3 uSun;
+fin:`uniform sampler2D tA,tR,tV,tB;uniform vec2 uHR,uSS;uniform float uSV,uSpeed,uDof,uFocus,uFlash,uFull,uIn;uniform vec3 uSun;
   vec3 aces(vec3 v){v=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*v;vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.432951)+.238081;return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*(a/b),0.,1.);}
   vec4 blur4(sampler2D t,vec2 u){vec4 c=vec4(0.);for(int i=0;i<4;i++)c+=texture2D(t,u+(vec2(i%2,i/2)*2.-1.)*uHR*.9);return c*.25;}
   vec3 scene(vec2 u){vec3 c=texture2D(tC,u).rgb;return min(c,vec3(40.));}
@@ -47,16 +49,16 @@ fin:`uniform sampler2D tA,tR,tV,tB;uniform vec2 uHR,uSS;uniform float uSV,uSpeed
     if(uDof>0.&&uFull>.5){float z=-p.z,co=clamp((z-uFocus)/(uFocus*1.4),0.,1.)*uDof;if(d>=1.)co=uDof;vec3 s=scene(vU);float w=1.;if(co>.03)for(int i=1;i<44;i++){float a=float(i)*2.39996+ign(gl_FragCoord.xy)*2.,q=sqrt(float(i)/44.);vec2 u=vU+vec2(cos(a)*uR.x/uR.y,sin(a))*q*co*.013;float dz=-vpos(u,min(dep(u),.9999)).z;if(dz>uFocus*1.12){vec3 k=scene(u);float b=1.+min(4.,max(k.r,k.g));s+=k*b;w+=b;}}col=s/w;}
     else if(uSpeed>.01){col=vec3(0.);float j=ign(gl_FragCoord.xy);for(int i=0;i<7;i++)col+=scene(vU-c0*(float(i)+j)/7.*uSpeed*smoothstep(.03,.4,r2));col/=7.;}
     else if(uFull>.5){vec2 o=c0*r2*.006;vec3 m=scene(vU);col=vec3(scene(vU+o).r,m.g,scene(vU-o).b);}else col=scene(vU);
-    vec4 R=blur4(tR,vU);R=mix(texture2D(tR,vU),R,.6);col=col*(1.-R.a)+R.rgb;
+    vec4 R=blur4(tR,vU);if(uIn>.5){vec4 q=vec4(0.);for(int i=0;i<8;i++){float a=float(i)*.785+.4;q+=texture2D(tR,vU+vec2(cos(a),sin(a))*uHR*2.4);}R=mix(R,q*.125,.6);}else R=mix(texture2D(tR,vU),R,.6);col=col*(1.-R.a)+R.rgb;
     float ao=blur4(tA,vU).r;col*=mix(vec3(ao),vec3(1.),vec3(.30,.18,.16)*(1.-ao)+.02);
     vec3 cw=uCW[3].xyz,rd=(uCW*vec4(p,1.)).xyz-cw;float L=length(rd);rd/=L;float mu=max(0.,dot(rd,uSun));
-    if(d<1.){float hf=exp(-max(0.,(cw.y+rd.y*L*.5)+3.)*.05);float f=1.-exp(-L*.0052*hf);vec3 fc=mix(vec3(.62,.40,.47),vec3(1.35,.62,.30),pow(mu,6.));col=mix(col,fc,f*.9);}
-    vec4 V=blur4(tV,vU);col+=vec3(1.,.56,.27)*V.r*.3+vec3(1.,.63,.32)*V.g*.42;
+    if(uIn>.5){float f=1.-exp(-max(0.,L-6.)*.0125);col=mix(col,vec3(.105,.062,.032),f*.85);}else if(d<1.){float hf=exp(-max(0.,(cw.y+rd.y*L*.5)+3.)*.05);float f=1.-exp(-L*.0052*hf);vec3 fc=mix(vec3(.62,.40,.47),vec3(1.35,.62,.30),pow(mu,6.));col=mix(col,fc,f*.9);}
+    vec4 V=blur4(tV,vU);col+=vec3(1.,.56,.27)*V.r*mix(.3,.05,uIn)+vec3(1.,.63,.32)*V.g*.42*(1.-uIn);
     col+=texture2D(tB,vU).rgb*.11;
-    if(uSV>0.&&uFull>.5){vec2 as=vec2(uR.y/uR.x,1.),ax=.5-uSS;for(int i=0;i<5;i++){float k=.45+float(i)*.42;vec2 q=(vU-uSS-ax*k*1.15)*as;float s=.012+.012*mod(float(i)*1.7,2.3);float g=smoothstep(s,s*.75,length(q))*.6+smoothstep(s*.2,0.,abs(length(q)-s))*.5;col+=g*uSV*.018*(.5+.5*cos(vec3(0.,2.,4.)+float(i)*1.9));}
+    if(uIn<.5&&uSV>0.&&uFull>.5){vec2 as=vec2(uR.y/uR.x,1.),ax=.5-uSS;for(int i=0;i<5;i++){float k=.45+float(i)*.42;vec2 q=(vU-uSS-ax*k*1.15)*as;float s=.012+.012*mod(float(i)*1.7,2.3);float g=smoothstep(s,s*.75,length(q))*.6+smoothstep(s*.2,0.,abs(length(q)-s))*.5;col+=g*uSV*.018*(.5+.5*cos(vec3(0.,2.,4.)+float(i)*1.9));}
       vec2 q=(vU-uSS)*as;col+=vec3(1.,.5,.22)*uSV*exp(-abs(q.y)*150.)*exp(-abs(q.x)*3.2)*.38;}
     col*=1.02;col=aces(col*1.12);
-    col=mix(vec3(dot(col,vec3(.25,.62,.13))),col,1.22);col=mix(col,col*col*(3.-2.*col),.5);col+=vec3(.012,.004,.022)*(1.-col);
+    col=mix(vec3(dot(col,vec3(.25,.62,.13))),col,mix(1.22,.94,uIn));col=mix(col,col*col*(3.-2.*col),.5);col+=vec3(.012,.004,.022)*(1.-col)*(1.-uIn);
     col*=1.-smoothstep(.16,.62,r2)*.5;col=mix(col,vec3(1.,.94,.84),uFlash);
     col=pow(max(col,0.),vec3(1./2.2));col+=(ign(gl_FragCoord.xy+fract(uT)*60.)-.5)*.022;gl_FragColor=vec4(col,1.);}`};
 export function makePost(renderer,sun,SUN){
@@ -66,7 +68,7 @@ export function makePost(renderer,sun,SUN){
   const U={tD:{value:null},uIP:{value:null},uCW:{value:null},uP:{value:null},uV:{value:null},uT:{value:0},uSun:{value:SUN},uSS:{value:new THREE.Vector2()},uSV:{value:0},uSM:{value:null},tS:{value:null}};
   const mk=(f,extra={})=>new THREE.ShaderMaterial({vertexShader:VS,fragmentShader:COMMON+f,depthTest:false,depthWrite:false,toneMapped:false,uniforms:{...U,tC:{value:null},uR:{value:new THREE.Vector2()},...extra}});
   const N=()=>({value:8}),M={ao:mk(FS.ao,{uN:N()}),ssr:mk(FS.ssr,{uN:N()}),vol:mk(FS.vol,{uN:N()}),pre:mk(FS.pre),down:mk(FS.down),up:mk(FS.up,{tB:{value:null}}),
-    fin:mk(FS.fin,{tA:{value:null},tR:{value:null},tV:{value:null},tB:{value:null},uHR:{value:new THREE.Vector2()},uSpeed:{value:0},uDof:{value:0},uFocus:{value:4},uFlash:{value:0},uFull:{value:1}})};
+    fin:mk(FS.fin,{tA:{value:null},tR:{value:null},tV:{value:null},tB:{value:null},uHR:{value:new THREE.Vector2()},uSpeed:{value:0},uDof:{value:0},uFocus:{value:4},uFlash:{value:0},uFull:{value:1},uIn:{value:0}})};
   const solid=(r,g,b,a)=>{const t=new THREE.DataTexture(new Uint8Array([r,g,b,a]),1,1);t.needsUpdate=true;return t},white=solid(255,255,255,255),black=solid(0,0,0,0);
   let main,half,bl=[],ups=[],q=QUALITY.high,W=1,H=1;
   const rt=(w,h,o={})=>new THREE.WebGLRenderTarget(Math.max(1,w|0),Math.max(1,h|0),{type:THREE.HalfFloatType,depthBuffer:false,...o});
