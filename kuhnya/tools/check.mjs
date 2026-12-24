@@ -1,0 +1,1 @@
+import {buildRoom} from '../js/room.js'; const r=buildRoom(); let t=0,v=0; for(const k in r.parts){let a=0,b=0;for(const g of r.parts[k]){a+=(g.index?g.index.count:g.attributes.position.count)/3;b+=g.attributes.position.count} t+=a;v+=b; console.log(k,r.parts[k].length,a,b)} console.log('tri',t,'vert',v,'col',r.col.length)

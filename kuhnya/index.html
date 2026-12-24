@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Кухня: живой симулятор</title>
+<meta name="claude:search" content="Трёхмерный симулятор от первого лица: кухня по фото, живые люди и физика тела. Содержит насилие и кровь, персонажи вымышлены.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","rounded":"./lib/RoundedBoxGeometry.js"}}</script>
+<style>
+:root{color-scheme:dark;--ink:#f3ede3;--dim:#b9ae9f;--sun:#f0b56a;--bg:#14100d}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#menu{position:fixed;inset:0;overflow:auto;display:flex;background:linear-gradient(90deg,rgba(16,12,9,.93) 0,rgba(16,12,9,.8) 26rem,rgba(16,12,9,.12) 52rem)}
+#menu>div{margin:auto 0;padding:max(1.5rem,env(safe-area-inset-top)) clamp(1.25rem,5vw,4.5rem) 1.5rem;width:min(31rem,100%)}
+h1{font-size:clamp(2.1rem,6vw,3.1rem);line-height:1.02;letter-spacing:-.025em;font-weight:650;margin:0 0 .7rem;text-wrap:balance}
+p{margin:0 0 1.3rem;color:var(--dim);max-width:27rem}
+.row{display:flex;gap:.7rem;flex-wrap:wrap;margin:0 0 1.6rem}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+.b{padding:.75rem 1.4rem;border-radius:.5rem;background:rgba(255,245,230,.11)}.b:hover{background:rgba(255,245,230,.19)}
+.b.main{background:var(--sun);color:#24160a;font-weight:650}.b.main:hover{background:#ffc87f}.b:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
+fieldset{border:0;padding:0;margin:0 0 1rem;display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}legend{float:left;width:6.2rem;color:var(--dim)}
+fieldset label{position:relative;padding:.35rem .85rem;border-radius:.4rem;background:rgba(255,245,230,.08);cursor:pointer}fieldset label:has(:checked){background:rgba(240,181,106,.26);color:#ffdcae}fieldset input{position:absolute;opacity:0}fieldset label:has(:focus-visible){outline:2px solid var(--sun)}
+.sl{display:flex;align-items:center;gap:.4rem;margin:0 0 .9rem}.sl span{width:5.8rem;color:var(--dim)}.sl input{flex:0 1 11rem;accent-color:var(--sun)}.sl b{font-weight:600;font-variant-numeric:tabular-nums}
+dl{display:grid;grid-template-columns:auto 1fr;gap:.15rem 1.1rem;margin:1.5rem 0 0;font-size:.9rem;color:var(--dim)}dt{color:var(--ink)}dd{margin:0}.touch dl{display:none}
+#load{margin:0 0 1.3rem;color:var(--dim)}#load i{display:block;height:3px;margin-top:.5rem;max-width:18rem;background:rgba(255,245,230,.15)}#bar{display:block;height:100%;background:var(--sun);transform:scaleX(0);transform-origin:0}
+#hud{position:fixed;inset:0;pointer-events:none}#x{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 0 3px #000}
+#ammo{position:absolute;right:max(1.4rem,env(safe-area-inset-right));bottom:1.1rem;font-size:1.25rem;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000}
+#pause{position:absolute;pointer-events:auto;right:max(.8rem,env(safe-area-inset-right));top:max(.8rem,env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;background:rgba(20,15,12,.45);display:none}.touch #pause{display:block}
+.t{display:none}.touch .t{display:grid;place-items:center;position:absolute;pointer-events:auto;border-radius:50%;background:rgba(20,15,12,.42);width:58px;height:58px;font-size:.72rem;touch-action:none}.touch .t[aria-pressed=true]{background:rgba(240,181,106,.55)}
+#bfire{width:84px!important;height:84px!important;right:26px;bottom:74px;background:rgba(170,60,40,.6)!important}#baim{right:124px;bottom:62px}#brel{right:104px;bottom:136px}.touch #bslow,.touch #badd{width:auto;height:44px;padding:0 1rem;border-radius:22px;top:max(.8rem,env(safe-area-inset-top));font-size:.8rem}#bslow{right:calc(max(.8rem,env(safe-area-inset-right)) + 54px)}#badd{right:calc(max(.8rem,env(safe-area-inset-right)) + 172px)}.touch #ammo{bottom:1rem}
+#joy{display:none}.touch #joy{display:block;position:absolute;left:26px;top:calc(100% - 150px);width:110px;height:110px;border-radius:50%;background:rgba(255,245,230,.1);opacity:.6}#joy i{position:absolute;inset:33px;border-radius:50%;background:rgba(255,245,230,.4)}
+@media(max-width:52rem){#menu{background:rgba(16,12,9,.8)}}
+</style></head><body>
+<canvas id="c" aria-label="Кухня от первого лица"></canvas>
+<div id="hud" hidden><div id="x"></div><div id="ammo"></div><button id="pause" aria-label="Пауза">II</button><div id="joy"><i></i></div><button class="t" id="bfire">Огонь</button><button class="t" id="baim">Цель</button><button class="t" id="brel">Заряд</button><button class="t" id="bslow">Замедлить</button><button class="t" id="badd">+ человек</button></div>
+<div id="menu"><div>
+<h1>Кухня</h1>
+<p>Люди живут своей жизнью: ходят, готовят, сидят за столом. Попадёшь — каждый отреагирует по-своему, смотря куда. 18+, все персонажи вымышлены.</p>
+<div id="load" role="status">Загружаю комнату и людей<i><b id="bar"></b></i></div>
+<div class="row"><button class="b main" id="go" disabled>Войти</button><button class="b" id="again" disabled>Начать заново</button></div>
+<fieldset><legend>Кровь</legend><label><input type="radio" name="blood" value="0">Нет</label><label><input type="radio" name="blood" value="0.6" checked>Немного</label><label><input type="radio" name="blood" value="1.3">Много</label></fieldset>
+<label class="sl"><span>Людей</span><input type="range" id="num" min="1" max="6" value="4"><b id="numv">4</b></label>
+<label class="sl"><span>Звук</span><input type="range" id="vol" min="0" max="100" value="80"></label>
+<dl><dt>W A S D, Shift</dt><dd>ходить, бежать</dd><dt>Мышь</dt><dd>левая стреляет, правая целится</dd><dt>R</dt><dd>перезарядить</dd><dt>F</dt><dd>замедлить время</dd><dt>E</dt><dd>позвать ещё человека</dd><dt>N</dt><dd>начать заново</dd><dt>Esc</dt><dd>пауза</dd></dl>
+</div></div>
+<script type="module" src="./js/main.js"></script></body></html>

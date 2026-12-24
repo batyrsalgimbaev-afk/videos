@@ -1,0 +1,220 @@
+[
+ {
+  "id": "m1",
+  "g": "male",
+  "eth": "caucasian",
+  "muscle": {
+   "average": 0.7,
+   "max": 0.3
+  },
+  "weight": {
+   "average": 1
+  },
+  "h": 0.1,
+  "outfit": "male_casualsuit02",
+  "shoes": "shoes01",
+  "hair": "short02",
+  "eyes": "brown",
+  "brows": "eyebrow001",
+  "skin": "young_caucasian_male",
+  "dye": {
+   "as": "m1_cloth.jpg",
+   "cut": 0.405,
+   "logo": [
+    [
+     0.56,
+     0.168,
+     0.075,
+     0.075
+    ]
+   ],
+   "from": [
+    -0.4,
+    0
+   ],
+   "shirt": [
+    112,
+    34,
+    36
+   ],
+   "pants": [
+    0.75,
+    0.8,
+    0.95
+   ]
+  }
+ },
+ {
+  "id": "m2",
+  "g": "male",
+  "eth": "asian",
+  "muscle": {
+   "average": 1
+  },
+  "weight": {
+   "average": 0.7,
+   "max": 0.3
+  },
+  "h": 0.25,
+  "outfit": "male_casualsuit05",
+  "shoes": "shoes04",
+  "hair": "short04",
+  "eyes": "darkbrown",
+  "brows": "eyebrow002",
+  "skin": "middleage_asian_male"
+ },
+ {
+  "id": "m3",
+  "g": "male",
+  "eth": "caucasian",
+  "muscle": {
+   "average": 1
+  },
+  "weight": {
+   "average": 0.4,
+   "max": 0.6
+  },
+  "h": 0,
+  "outfit": "male_worksuit01",
+  "shoes": "shoes02",
+  "hair": "short01",
+  "eyes": "grey",
+  "brows": "eyebrow003",
+  "skin": "middleage_caucasian_male"
+ },
+ {
+  "id": "m4",
+  "g": "male",
+  "eth": "asian",
+  "muscle": {
+   "average": 0.7,
+   "min": 0.3
+  },
+  "weight": {
+   "average": 1
+  },
+  "h": 0.3,
+  "outfit": "male_casualsuit06",
+  "shoes": "shoes03",
+  "hair": "short03",
+  "eyes": "blackbrown",
+  "brows": "eyebrow004",
+  "skin": "young_asian_male",
+  "dye": {
+   "as": "m4_cloth.jpg",
+   "cut": 0.42,
+   "logo": [
+    [
+     0.53,
+     0.162,
+     0.1,
+     0.05
+    ],
+    [
+     0.245,
+     0.14,
+     0.06,
+     0.04
+    ]
+   ],
+   "from": [
+    0,
+    0.12
+   ],
+   "pants": [
+    0.45,
+    0.47,
+    0.52
+   ]
+  }
+ },
+ {
+  "id": "w1",
+  "g": "female",
+  "eth": "asian",
+  "muscle": {
+   "average": 1
+  },
+  "weight": {
+   "average": 1
+  },
+  "h": 0.35,
+  "outfit": "female_casualsuit01",
+  "shoes": "shoes05",
+  "hair": "ponytail01",
+  "eyes": "darkbrown",
+  "brows": "eyebrow009",
+  "skin": "young_asian_female",
+  "dye": {
+   "as": "w1_cloth.jpg",
+   "cut": 0.425,
+   "logo": [
+    [
+     0.79,
+     0.232,
+     0.085,
+     0.085
+    ]
+   ],
+   "from": [
+    -0.46,
+    0
+   ],
+   "shirt": [
+    196,
+    164,
+    120
+   ],
+   "pants": [
+    0.6,
+    0.62,
+    0.7
+   ]
+  }
+ },
+ {
+  "id": "w2",
+  "g": "female",
+  "eth": "caucasian",
+  "muscle": {
+   "average": 1
+  },
+  "weight": {
+   "average": 0.8,
+   "max": 0.2
+  },
+  "h": 0.1,
+  "outfit": "female_casualsuit01",
+  "shoes": "shoes01",
+  "hair": "long01",
+  "eyes": "green",
+  "brows": "eyebrow010",
+  "skin": "middleage_caucasian_female",
+  "dye": {
+   "as": "w2_cloth.jpg",
+   "cut": 0.425,
+   "logo": [
+    [
+     0.79,
+     0.232,
+     0.085,
+     0.085
+    ]
+   ],
+   "from": [
+    -0.46,
+    0
+   ],
+   "shirt": [
+    54,
+    92,
+    88
+   ],
+   "pants": [
+    1.1,
+    1.1,
+    1.15
+   ]
+  }
+ }
+]
